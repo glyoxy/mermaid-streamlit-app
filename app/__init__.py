@@ -1,0 +1,1 @@
+"""Mermaid Diagram Studio package."""

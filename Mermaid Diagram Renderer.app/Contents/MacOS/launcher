@@ -1,0 +1,4 @@
+#!/bin/zsh
+SCRIPT_DIR=${0:A:h}
+APP_DIR="$SCRIPT_DIR/../../.."
+exec "$APP_DIR/launch_desktop.sh"

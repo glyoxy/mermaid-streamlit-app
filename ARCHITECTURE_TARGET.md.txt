@@ -1,0 +1,60 @@
+app/
+  app.py                       # thin Streamlit composition + wiring only
+  controller/
+    app_controller.py          # orchestrates actions; no UI code
+    actions.py                 # typed action names/payloads
+  state/
+    keys.py                    # canonical session keys
+    model.py                   # dataclasses for AppState + substate
+    session_adapter.py         # st.session_state <-> AppState mapping
+  diagram/
+    analyzer.py                # detect + analyze + lint
+    types.py                   # MermaidType enum + metadata
+    handlers/
+      base.py
+      flowchart.py
+      sequence.py
+      class_diagram.py
+      state_diagram.py
+      er.py
+      gantt.py
+      pie.py
+      journey.py
+      timeline.py
+      mindmap.py
+      quadrant.py
+      sankey.py
+      requirement.py
+      c4.py
+      kanban.py
+      packet.py
+      gitgraph.py
+      block.py
+      architecture.py
+      radar.py
+      xychart.py
+  render/
+    service.py                 # render scheduling policy + render lifecycle
+    cli_adapter.py             # mmdc/npx command construction + subprocess
+    cache.py                   # size-aware cache policy
+    queue.py                   # non-blocking render intent gate
+  project/
+    schema.py                  # schema_versioned project model
+    store.py                   # load/save/autosave/recent
+    migrations.py              # schema upgrades
+  export/
+    service.py                 # export orchestration
+    bundle.py                  # zip bundle assembly
+    dialogs.py                 # native open/save dialogs
+  templates/
+    registry.py
+    catalog.json               # expanded all-types templates
+  diagnostics/
+    service.py                 # env + render diagnostics aggregation
+    explain.py                 # user-facing error explanations
+  ui/
+    topbar.py
+    editor.py
+    sidebar.py
+    preview.py
+    diagnostics.py

@@ -1,0 +1,554 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "general_flowchart_starter",
+      "name": "General Flowchart Starter",
+      "domain_mode": "General Mermaid",
+      "diagram_type": "flowchart",
+      "description": "Simple starter for generic process diagrams.",
+      "tags": ["general", "flowchart"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Start] --> B[Step 1]",
+        "    B --> C{Decision}",
+        "    C -->|Yes| D[Proceed]",
+        "    C -->|No| E[Rework]",
+        "    D --> F[End]",
+        "    E --> F"
+      ]
+    },
+    {
+      "id": "general_sequence_starter",
+      "name": "General Sequence Starter",
+      "domain_mode": "General Mermaid",
+      "diagram_type": "sequence",
+      "description": "Simple sequence diagram for service interactions.",
+      "tags": ["general", "sequence"],
+      "source_lines": [
+        "sequenceDiagram",
+        "    participant U as User",
+        "    participant S as Service",
+        "    participant D as DataStore",
+        "    U->>S: Submit request",
+        "    S->>D: Query",
+        "    D-->>S: Result",
+        "    S-->>U: Response"
+      ]
+    },
+    {
+      "id": "clinical_patient_journey",
+      "name": "Clinical Patient Journey",
+      "domain_mode": "Clinical Pathway",
+      "diagram_type": "journey",
+      "description": "Patient journey from presentation to follow-up.",
+      "tags": ["clinical", "journey"],
+      "source_lines": [
+        "journey",
+        "    title Clinical Patient Journey",
+        "    section Primary Care",
+        "      Initial presentation: 5: Patient, GP",
+        "      Assessment and tests: 4: GP",
+        "    section Specialist Care",
+        "      Specialist review: 4: Specialist",
+        "      Treatment decision: 4: MDT",
+        "    section Follow-up",
+        "      Ongoing monitoring: 5: GP, Specialist"
+      ]
+    },
+    {
+      "id": "clinical_gp_assessment_algorithm",
+      "name": "GP Assessment Algorithm",
+      "domain_mode": "Clinical Pathway",
+      "diagram_type": "flowchart",
+      "description": "Primary-care assessment and referral decision flow.",
+      "tags": ["clinical", "gp", "algorithm"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Patient presents to GP] --> B[History and examination]",
+        "    B --> C[Initial tests]",
+        "    C --> D{Red flags present?}",
+        "    D -->|Yes| E[Urgent referral]",
+        "    D -->|No| F[Conservative management]",
+        "    F --> G{Persistent concern?}",
+        "    G -->|Yes| H[Specialist referral]",
+        "    G -->|No| I[Routine follow-up]"
+      ]
+    },
+    {
+      "id": "clinical_specialist_diagnostic_algorithm",
+      "name": "Specialist Diagnostic Algorithm",
+      "domain_mode": "Clinical Pathway",
+      "diagram_type": "flowchart",
+      "description": "Specialist diagnostic decision and treatment selection.",
+      "tags": ["clinical", "specialist", "diagnostic"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Specialist referral received] --> B[Detailed assessment]",
+        "    B --> C[Imaging and biomarkers]",
+        "    C --> D{Diagnosis confirmed?}",
+        "    D -->|No| E[Alternative diagnosis pathway]",
+        "    D -->|Yes| F[Stage and severity review]",
+        "    F --> G[Treatment planning]",
+        "    G --> H[Follow-up scheduling]"
+      ]
+    },
+    {
+      "id": "clinical_reflex_testing_flowchart",
+      "name": "Reflex Testing Flowchart",
+      "domain_mode": "Clinical Pathway",
+      "diagram_type": "flowchart",
+      "description": "Laboratory reflex/reflective testing logic.",
+      "tags": ["clinical", "laboratory", "reflex"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Initial test result] --> B{Result out of range?}",
+        "    B -->|No| C[Release standard result]",
+        "    B -->|Yes| D[Trigger reflex test]",
+        "    D --> E[Review reflex result]",
+        "    E --> F{Critical finding?}",
+        "    F -->|Yes| G[Escalate to clinician]",
+        "    F -->|No| H[Append interpretive comment]"
+      ]
+    },
+    {
+      "id": "clinical_infusion_eligibility_pathway",
+      "name": "Infusion Eligibility Pathway",
+      "domain_mode": "Clinical Pathway",
+      "diagram_type": "flowchart",
+      "description": "Eligibility and governance flow for infusion therapy.",
+      "tags": ["clinical", "infusion", "eligibility"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Candidate identified] --> B[Eligibility criteria review]",
+        "    B --> C[Baseline investigations]",
+        "    C --> D{Eligible for infusion?}",
+        "    D -->|No| E[Alternative management]",
+        "    D -->|Yes| F[Informed consent]",
+        "    F --> G[Schedule infusion]",
+        "    G --> H[Monitor adverse events]",
+        "    H --> I[Follow-up and reassessment]"
+      ]
+    },
+    {
+      "id": "clinical_result_interpretation_pathway",
+      "name": "Result Interpretation Pathway",
+      "domain_mode": "Clinical Pathway",
+      "diagram_type": "flowchart",
+      "description": "Interpretation and action workflow for complex results.",
+      "tags": ["clinical", "interpretation"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Result released] --> B[Clinical context review]",
+        "    B --> C{Concordant with presentation?}",
+        "    C -->|Yes| D[Document and act]",
+        "    C -->|No| E[Request clarification / repeat]",
+        "    E --> F[Specialist consultation]",
+        "    F --> G[Revised interpretation]",
+        "    G --> H[Follow-up plan]"
+      ]
+    },
+    {
+      "id": "lab_specimen_lifecycle",
+      "name": "Specimen Lifecycle",
+      "domain_mode": "Laboratory Workflow",
+      "diagram_type": "flowchart",
+      "description": "Pre-analytical to post-analytical specimen workflow.",
+      "tags": ["lab", "specimen"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Order created] --> B[Collection and labeling]",
+        "    B --> C[Transport and receipt]",
+        "    C --> D[Pre-analytical checks]",
+        "    D --> E[Analytical processing]",
+        "    E --> F[Validation]",
+        "    F --> G[Post-analytical reporting]"
+      ]
+    },
+    {
+      "id": "lab_incident_escalation",
+      "name": "Incident Escalation Flow",
+      "domain_mode": "Laboratory Workflow",
+      "diagram_type": "flowchart",
+      "description": "Laboratory quality incident escalation pathway.",
+      "tags": ["lab", "incident", "escalation"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Incident detected] --> B[Log in quality register]",
+        "    B --> C[Triage severity]",
+        "    C --> D{Patient safety risk?}",
+        "    D -->|High| E[Immediate escalation]",
+        "    D -->|Low| F[Local corrective action]",
+        "    E --> G[Governance review]",
+        "    F --> H[Close with monitoring]"
+      ]
+    },
+    {
+      "id": "lab_quality_review_flow",
+      "name": "Quality Review Flow",
+      "domain_mode": "Laboratory Workflow",
+      "diagram_type": "flowchart",
+      "description": "CAPA and quality review cycle.",
+      "tags": ["lab", "quality", "capa"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Quality signal] --> B[Root cause analysis]",
+        "    B --> C[Corrective action plan]",
+        "    C --> D[Implementation]",
+        "    D --> E[Effectiveness check]",
+        "    E --> F{Sustained improvement?}",
+        "    F -->|Yes| G[Close CAPA]",
+        "    F -->|No| B"
+      ]
+    },
+    {
+      "id": "lab_tat_bottleneck_analysis",
+      "name": "TAT Bottleneck Analysis",
+      "domain_mode": "Laboratory Workflow",
+      "diagram_type": "flowchart",
+      "description": "Turnaround-time bottleneck mapping workflow.",
+      "tags": ["lab", "tat", "process"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Sample receipt timestamp] --> B[Process stage timing]",
+        "    B --> C[Identify longest stage]",
+        "    C --> D[Investigate root causes]",
+        "    D --> E[Intervention plan]",
+        "    E --> F[Monitor TAT trend]"
+      ]
+    },
+    {
+      "id": "lab_verification_validation_process",
+      "name": "Verification / Validation Process",
+      "domain_mode": "Laboratory Workflow",
+      "diagram_type": "flowchart",
+      "description": "Method verification/validation governance path.",
+      "tags": ["lab", "verification", "validation"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Method change request] --> B[Protocol definition]",
+        "    B --> C[Verification dataset]",
+        "    C --> D[Performance analysis]",
+        "    D --> E{Meets acceptance criteria?}",
+        "    E -->|Yes| F[Approval and release]",
+        "    E -->|No| G[Remediation and retest]"
+      ]
+    },
+    {
+      "id": "lab_accreditation_readiness_workflow",
+      "name": "Accreditation Readiness Workflow",
+      "domain_mode": "Laboratory Workflow",
+      "diagram_type": "flowchart",
+      "description": "Accreditation preparation and evidence workflow.",
+      "tags": ["lab", "accreditation", "compliance"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Standards requirement] --> B[Gap assessment]",
+        "    B --> C[Action owners assigned]",
+        "    C --> D[Evidence collection]",
+        "    D --> E[Internal audit]",
+        "    E --> F[Management review]",
+        "    F --> G[Accreditation submission]"
+      ]
+    },
+    {
+      "id": "ai_rag_architecture",
+      "name": "RAG Architecture",
+      "domain_mode": "AI System",
+      "diagram_type": "flowchart",
+      "description": "Retrieval augmented generation architecture.",
+      "tags": ["ai", "rag"],
+      "source_lines": [
+        "flowchart LR",
+        "    A[Data sources] --> B[Ingest pipeline]",
+        "    B --> C[Chunking and embedding]",
+        "    C --> D[Vector store]",
+        "    E[User query] --> F[Retriever]",
+        "    F --> D",
+        "    D --> G[Context assembly]",
+        "    G --> H[LLM orchestration]",
+        "    H --> I[Response output]"
+      ]
+    },
+    {
+      "id": "ai_agent_orchestration_pipeline",
+      "name": "Agent Orchestration Pipeline",
+      "domain_mode": "AI System",
+      "diagram_type": "flowchart",
+      "description": "Coordinator and specialist-agent workflow.",
+      "tags": ["ai", "agents", "orchestration"],
+      "source_lines": [
+        "flowchart LR",
+        "    A[Task input] --> B[Coordinator agent]",
+        "    B --> C[Retriever agent]",
+        "    B --> D[Tool agent]",
+        "    B --> E[Validation agent]",
+        "    C --> F[Shared context]",
+        "    D --> F",
+        "    E --> F",
+        "    F --> G[Final output]"
+      ]
+    },
+    {
+      "id": "ai_etl_ingest_pipeline",
+      "name": "ETL / Ingest Pipeline",
+      "domain_mode": "AI System",
+      "diagram_type": "flowchart",
+      "description": "ETL-style data ingestion and quality gates.",
+      "tags": ["ai", "etl", "ingest"],
+      "source_lines": [
+        "flowchart LR",
+        "    A[Source systems] --> B[Extract]",
+        "    B --> C[Transform]",
+        "    C --> D[Validate]",
+        "    D --> E[Load to warehouse]",
+        "    E --> F[Serving layer]"
+      ]
+    },
+    {
+      "id": "ai_model_evaluation_workflow",
+      "name": "Model Evaluation Workflow",
+      "domain_mode": "AI System",
+      "diagram_type": "flowchart",
+      "description": "Evaluation loop with governance checkpoints.",
+      "tags": ["ai", "evaluation"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Training run complete] --> B[Test set evaluation]",
+        "    B --> C[Bias and safety checks]",
+        "    C --> D{Meets deployment threshold?}",
+        "    D -->|Yes| E[Release candidate]",
+        "    D -->|No| F[Feature/model revision]",
+        "    F --> A"
+      ]
+    },
+    {
+      "id": "ai_hl7_fhir_integration_flow",
+      "name": "HL7/FHIR Integration Flow",
+      "domain_mode": "AI System",
+      "diagram_type": "flowchart",
+      "description": "Clinical integration pipeline using HL7/FHIR.",
+      "tags": ["ai", "hl7", "fhir", "integration"],
+      "source_lines": [
+        "flowchart LR",
+        "    A[LIS / EHR events] --> B[HL7/FHIR adapter]",
+        "    B --> C[Normalization service]",
+        "    C --> D[Rules and enrichment]",
+        "    D --> E[Inference service]",
+        "    E --> F[Clinical output / alert]"
+      ]
+    },
+    {
+      "id": "ai_cds_rule_engine_flow",
+      "name": "Clinical Decision Support Rule Engine",
+      "domain_mode": "AI System",
+      "diagram_type": "flowchart",
+      "description": "Rule engine and clinician-facing recommendation path.",
+      "tags": ["ai", "cds", "rules"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Clinical input] --> B[Rule evaluation]",
+        "    B --> C{Trigger condition met?}",
+        "    C -->|No| D[No alert]",
+        "    C -->|Yes| E[Recommendation generated]",
+        "    E --> F[Clinician review]",
+        "    F --> G[Accepted action logged]"
+      ]
+    },
+    {
+      "id": "pkm_knowledge_ingest_pipeline",
+      "name": "Knowledge Ingest Pipeline",
+      "domain_mode": "PKM Architecture",
+      "diagram_type": "flowchart",
+      "description": "Ingest, summarize, tag, and index personal knowledge.",
+      "tags": ["pkm", "ingest"],
+      "source_lines": [
+        "flowchart LR",
+        "    A[Sources] --> B[Capture]",
+        "    B --> C[Summarize]",
+        "    C --> D[Tag and classify]",
+        "    D --> E[Index store]",
+        "    E --> F[Retrieve and use]"
+      ]
+    },
+    {
+      "id": "pkm_local_knowledge_stack",
+      "name": "Local Knowledge Stack Architecture",
+      "domain_mode": "PKM Architecture",
+      "diagram_type": "flowchart",
+      "description": "Local-first PKM architecture layout.",
+      "tags": ["pkm", "architecture", "local-first"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Local notes] --> B[Parser]",
+        "    B --> C[Metadata database]",
+        "    B --> D[Vector index]",
+        "    D --> E[Retriever]",
+        "    C --> E",
+        "    E --> F[Assistant / automation]"
+      ]
+    },
+    {
+      "id": "pkm_project_task_artifact_relationship",
+      "name": "Project / Task / Artifact Model",
+      "domain_mode": "PKM Architecture",
+      "diagram_type": "er",
+      "description": "ER-style mapping between projects, tasks, and artifacts.",
+      "tags": ["pkm", "relationships", "er"],
+      "source_lines": [
+        "erDiagram",
+        "    PROJECT ||--o{ TASK : contains",
+        "    PROJECT ||--o{ ARTIFACT : generates",
+        "    TASK ||--o{ ARTIFACT : updates",
+        "    PROJECT {",
+        "      string id",
+        "      string name",
+        "    }",
+        "    TASK {",
+        "      string id",
+        "      string status",
+        "    }",
+        "    ARTIFACT {",
+        "      string id",
+        "      string type",
+        "    }"
+      ]
+    },
+    {
+      "id": "pkm_note_to_database_workflow",
+      "name": "Note-to-Database Workflow",
+      "domain_mode": "PKM Architecture",
+      "diagram_type": "flowchart",
+      "description": "Flow from notes into structured local databases.",
+      "tags": ["pkm", "notes", "database"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Raw note] --> B[Template parsing]",
+        "    B --> C[Entity extraction]",
+        "    C --> D[Validation rules]",
+        "    D --> E[Database write]",
+        "    E --> F[Backlink update]"
+      ]
+    },
+    {
+      "id": "pkm_personal_ai_orchestration",
+      "name": "Personal AI Orchestration Pipeline",
+      "domain_mode": "PKM Architecture",
+      "diagram_type": "flowchart",
+      "description": "Personal AI workflow from query to actionable output.",
+      "tags": ["pkm", "personal-ai", "workflow"],
+      "source_lines": [
+        "flowchart LR",
+        "    A[Question] --> B[Context retrieval]",
+        "    B --> C[Prompt builder]",
+        "    C --> D[LLM call]",
+        "    D --> E[Result validation]",
+        "    E --> F[Task or note update]"
+      ]
+    },
+    {
+      "id": "gov_decision_tree",
+      "name": "Decision Tree",
+      "domain_mode": "Governance / Risk",
+      "diagram_type": "flowchart",
+      "description": "Governance decision tree starter.",
+      "tags": ["governance", "decision-tree"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Issue raised] --> B{Policy impact?}",
+        "    B -->|High| C[Executive review]",
+        "    B -->|Low| D[Operational handling]",
+        "    C --> E[Decision recorded]",
+        "    D --> E"
+      ]
+    },
+    {
+      "id": "gov_risk_escalation_flow",
+      "name": "Risk Escalation Flow",
+      "domain_mode": "Governance / Risk",
+      "diagram_type": "flowchart",
+      "description": "Escalation thresholds and owner handoff.",
+      "tags": ["governance", "risk", "escalation"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Risk identified] --> B[Risk scoring]",
+        "    B --> C{Above threshold?}",
+        "    C -->|Yes| D[Escalate to risk owner]",
+        "    C -->|No| E[Monitor locally]",
+        "    D --> F[Committee review]",
+        "    F --> G[Approved mitigation]"
+      ]
+    },
+    {
+      "id": "gov_implementation_roadmap",
+      "name": "Implementation Roadmap",
+      "domain_mode": "Governance / Risk",
+      "diagram_type": "gantt",
+      "description": "Governed implementation roadmap.",
+      "tags": ["governance", "roadmap", "timeline"],
+      "source_lines": [
+        "gantt",
+        "    title Implementation Roadmap",
+        "    dateFormat  YYYY-MM-DD",
+        "    section Planning",
+        "    Scope and governance      :a1, 2026-03-10, 7d",
+        "    section Delivery",
+        "    Build and validation      :a2, after a1, 14d",
+        "    section Adoption",
+        "    Training and rollout      :a3, after a2, 10d"
+      ]
+    },
+    {
+      "id": "gov_responsibility_flow",
+      "name": "Responsibility Flow",
+      "domain_mode": "Governance / Risk",
+      "diagram_type": "flowchart",
+      "description": "Role-based responsibility handoff map.",
+      "tags": ["governance", "responsibility"],
+      "source_lines": [
+        "flowchart LR",
+        "    A[Requestor] --> B[Process owner]",
+        "    B --> C[Risk owner]",
+        "    C --> D[Governance committee]",
+        "    D --> E[Executive sponsor]",
+        "    E --> F[Implementation team]"
+      ]
+    },
+    {
+      "id": "gov_change_management_workflow",
+      "name": "Change Management Workflow",
+      "domain_mode": "Governance / Risk",
+      "diagram_type": "flowchart",
+      "description": "Controlled change workflow with approvals.",
+      "tags": ["governance", "change-management"],
+      "source_lines": [
+        "flowchart TD",
+        "    A[Change request] --> B[Impact assessment]",
+        "    B --> C[Stakeholder review]",
+        "    C --> D{Approval granted?}",
+        "    D -->|No| E[Revise request]",
+        "    D -->|Yes| F[Implement change]",
+        "    F --> G[Post-implementation review]"
+      ]
+    },
+    {
+      "id": "project_timeline_delivery",
+      "name": "Project Delivery Timeline",
+      "domain_mode": "Project Timeline",
+      "diagram_type": "gantt",
+      "description": "Gantt timeline for project delivery tracking.",
+      "tags": ["project", "timeline", "gantt"],
+      "source_lines": [
+        "gantt",
+        "    title Project Delivery Timeline",
+        "    dateFormat  YYYY-MM-DD",
+        "    section Discovery",
+        "    Requirements and design   :a1, 2026-03-01, 10d",
+        "    section Build",
+        "    Implementation            :a2, after a1, 20d",
+        "    section Operate",
+        "    Validation and handover   :a3, after a2, 8d"
+      ]
+    }
+  ]
+}

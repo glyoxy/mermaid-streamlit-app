@@ -27,6 +27,10 @@ struct EditorView: View {
     var onNewFromTemplate: () -> Void
 
     @State private var validationResult: ValidationResult = .valid
+    @State private var lintIssues: [LintIssue] = []
+    @State private var lintTask: Task<Void, Never>?
+
+    private let lintDebounce: UInt64 = 300_000_000
 
     // MARK: - Body
 
@@ -56,14 +60,23 @@ struct EditorView: View {
                 .scrollContentBackground(.hidden)
                 .background(Color(.textBackgroundColor))
                 .padding(.horizontal, 4)
+
+            Divider()
+
+            LintPanel(issues: lintIssues)
         }
         .navigationTitle("Editor")
         .navigationSubtitle(document.diagramType.displayName)
         .onAppear {
             validate()
+            scheduleLint(immediate: true)
         }
         .onChange(of: document.source) { _, _ in
             validate()
+            scheduleLint()
+        }
+        .onDisappear {
+            lintTask?.cancel()
         }
     }
 
@@ -71,6 +84,25 @@ struct EditorView: View {
 
     private func validate() {
         validationResult = DiagramValidator.validate(source: document.source)
+    }
+
+    @MainActor
+    private func scheduleLint(immediate: Bool = false) {
+        lintTask?.cancel()
+        let source = document.source
+
+        lintTask = Task { @MainActor in
+            if !immediate {
+                do {
+                    try await Task.sleep(nanoseconds: lintDebounce)
+                } catch {
+                    return
+                }
+            }
+
+            guard !Task.isCancelled else { return }
+            lintIssues = LintingService.lint(source: source)
+        }
     }
 
     // MARK: - Toolbar actions

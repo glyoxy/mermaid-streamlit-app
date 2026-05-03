@@ -50,7 +50,7 @@ private enum PreviewState {
     case idle
     case rendering
     case success(html: String, renderer: String, seconds: Double)
-    case failure(message: String)
+    case failure(message: String, lintIssues: [LintIssue])
 }
 
 private struct PreviewNotice: Identifiable {
@@ -209,8 +209,8 @@ struct PreviewView: View {
             SVGWebView(htmlContent: html)
                 .background(Color(.textBackgroundColor))
 
-        case .failure(let message):
-            errorPanel(message: message)
+        case .failure(let message, let lintIssues):
+            errorPanel(message: message, lintIssues: lintIssues)
         }
     }
 
@@ -232,7 +232,7 @@ struct PreviewView: View {
 
     // MARK: - Error panel
 
-    private func errorPanel(message: String) -> some View {
+    private func errorPanel(message: String, lintIssues: [LintIssue]) -> some View {
         ZStack {
             Color(.textBackgroundColor)
             ScrollView {
@@ -242,17 +242,36 @@ struct PreviewView: View {
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.red)
 
-                    Text(message)
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(.primary)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            Color(.controlBackgroundColor),
-                            in: RoundedRectangle(cornerRadius: 8)
+                    Text("Diagram could not be rendered. Review issues below.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Renderer Error")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+
+                            Text(message)
+                                .font(.system(.body, design: .monospaced))
+                                .foregroundStyle(.primary)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    Color(.controlBackgroundColor),
+                                    in: RoundedRectangle(cornerRadius: 8)
+                                )
+                        }
+
+                        LintPanel(
+                            issues: lintIssues,
+                            title: "Lint Issues",
+                            emptyMessage: "No lint issues found"
                         )
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
 
                     Button("Retry") {
                         scheduleRender(immediate: true)
@@ -296,7 +315,8 @@ struct PreviewView: View {
                     seconds: result.durationSeconds
                 )
             } catch {
-                state = .failure(message: error.localizedDescription)
+                let lintIssues = LintingService.lint(source: source)
+                state = .failure(message: error.localizedDescription, lintIssues: lintIssues)
             }
         }
     }

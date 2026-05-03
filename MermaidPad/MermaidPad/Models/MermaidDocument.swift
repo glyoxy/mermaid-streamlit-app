@@ -25,6 +25,13 @@ extension UTType {
 
 struct MermaidDocument: FileDocument {
 
+    private static let metadataMarker = "%% MermaidPad-Metadata: "
+
+    private struct PersistedDocument: Codable {
+        var metadata: DiagramMetadata
+        var notes: String
+    }
+
     // ── Default content ──────────────────────────────────────────────────────
 
     static let defaultSource = """
@@ -40,6 +47,8 @@ struct MermaidDocument: FileDocument {
     // ── Stored state ─────────────────────────────────────────────────────────
 
     var source: String
+    var metadata: DiagramMetadata
+    var notes: String
 
     // ── Computed helpers ─────────────────────────────────────────────────────
 
@@ -75,8 +84,15 @@ struct MermaidDocument: FileDocument {
         [.mermaidSource, .plainText]
     }
 
-    init(source: String = defaultSource) {
+    init(
+        source: String = defaultSource,
+        metadata: DiagramMetadata = DiagramMetadata(),
+        notes: String = ""
+    ) {
         self.source = source
+        self.metadata = metadata
+        self.metadata.diagramType = DiagramType.detect(from: source)
+        self.notes = notes
     }
 
     init(configuration: ReadConfiguration) throws {
@@ -86,11 +102,83 @@ struct MermaidDocument: FileDocument {
         else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        self.source = text
+
+        let decoded = MermaidDocument.decodePersistedText(text)
+        self.source = decoded.source
+        self.metadata = decoded.metadata
+        self.metadata.diagramType = DiagramType.detect(from: decoded.source)
+        self.notes = decoded.notes
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        let data = source.data(using: .utf8) ?? Data()
+        let data = MermaidDocument.encodePersistedText(
+            source: source,
+            metadata: metadataForPersistence(),
+            notes: notes
+        ).data(using: .utf8) ?? Data()
         return FileWrapper(regularFileWithContents: data)
+    }
+
+    mutating func markUpdated() {
+        metadata.updatedAt = Date()
+        metadata.diagramType = diagramType
+    }
+
+    static func encodePersistedText(
+        source: String,
+        metadata: DiagramMetadata,
+        notes: String
+    ) -> String {
+        let payload = PersistedDocument(metadata: metadata, notes: notes)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+
+        guard
+            let data = try? encoder.encode(payload),
+            !data.isEmpty
+        else {
+            return source
+        }
+
+        return "\(metadataMarker)\(data.base64EncodedString())\n\(source)"
+    }
+
+    static func decodePersistedText(_ text: String) -> (source: String, metadata: DiagramMetadata, notes: String) {
+        var metadata = DiagramMetadata()
+        metadata.diagramType = DiagramType.detect(from: text)
+
+        guard
+            let firstLine = text.components(separatedBy: .newlines).first,
+            firstLine.hasPrefix(metadataMarker)
+        else {
+            return (text, metadata, "")
+        }
+
+        let encoded = String(firstLine.dropFirst(metadataMarker.count))
+        let remainingSource = text
+            .components(separatedBy: .newlines)
+            .dropFirst()
+            .joined(separator: "\n")
+
+        guard
+            let base64Data = Data(base64Encoded: encoded),
+            let json = String(data: base64Data, encoding: .utf8)?.data(using: .utf8)
+        else {
+            return (remainingSource, metadata, "")
+        }
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let payload = try? decoder.decode(PersistedDocument.self, from: json) else {
+            return (remainingSource, metadata, "")
+        }
+
+        return (remainingSource, payload.metadata, payload.notes)
+    }
+
+    private func metadataForPersistence() -> DiagramMetadata {
+        var copy = metadata
+        copy.diagramType = diagramType
+        return copy
     }
 }

@@ -37,15 +37,22 @@ struct MainSplitView: View {
 
         } detail: {
 
-            // ── Preview ────────────────────────────────────────────────────
-            PreviewView(document: $document, renderRequestID: renderRequestID)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 420)
+            // ── Preview + Inspector ────────────────────────────────────────
+            HSplitView {
+                PreviewView(document: $document, renderRequestID: renderRequestID)
+                    .frame(minWidth: 260, idealWidth: 420)
+
+                MetadataInspectorView(document: $document)
+                    .frame(minWidth: 260, idealWidth: 300, maxWidth: 360)
+            }
+            .navigationSplitViewColumnWidth(min: 560, ideal: 760)
 
         }
         .navigationTitle("")   // title managed per-column
         .sheet(isPresented: $showingTemplateGallery) {
             TemplateGalleryView(templates: templates) { template in
                 document.source = template.mermaidSource
+                document.markUpdated()
                 renderRequestID = UUID()
             }
         }

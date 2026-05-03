@@ -55,7 +55,7 @@ struct EditorView: View {
             }
 
             // TextEditor fills the remaining space.
-            TextEditor(text: $document.source)
+            TextEditor(text: sourceBinding)
                 .font(.system(.body, design: .monospaced))
                 .scrollContentBackground(.hidden)
                 .background(Color(.textBackgroundColor))
@@ -109,10 +109,12 @@ struct EditorView: View {
 
     private func resetToSample() {
         document.source = MermaidDocument.defaultSource
+        document.markUpdated()
     }
 
     private func clearSource() {
         document.source = ""
+        document.markUpdated()
     }
 
     private func insertSnippet(_ source: String) {
@@ -121,12 +123,24 @@ struct EditorView: View {
 
         if document.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             document.source = trimmedSnippet
+            document.markUpdated()
             return
         }
 
         document.source = document.source.trimmingCharacters(in: .newlines)
             + "\n\n"
             + trimmedSnippet
+        document.markUpdated()
+    }
+
+    private var sourceBinding: Binding<String> {
+        Binding(
+            get: { document.source },
+            set: { value in
+                document.source = value
+                document.markUpdated()
+            }
+        )
     }
 }
 

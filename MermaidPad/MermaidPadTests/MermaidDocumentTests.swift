@@ -86,6 +86,40 @@ final class MermaidDocumentTests: XCTestCase {
         XCTAssertEqual(doc.source, originalSource)
     }
 
+    func testMetadataAndNotesPersistThroughEncodedText() {
+        let source = "graph TD\n    A[Start] --> B[Finish]"
+        let metadata = DiagramMetadata(
+            title: "Release Flow",
+            description: "Deployment decision path",
+            tags: ["release", "governance"],
+            diagramType: .flowchart,
+            author: "JC",
+            createdAt: Date(timeIntervalSince1970: 1_700_000_000),
+            updatedAt: Date(timeIntervalSince1970: 1_700_000_500)
+        )
+        let notes = "Confirm approval gate before deployment."
+
+        let encoded = MermaidDocument.encodePersistedText(
+            source: source,
+            metadata: metadata,
+            notes: notes
+        )
+        let decoded = MermaidDocument.decodePersistedText(encoded)
+
+        XCTAssertEqual(decoded.source, source)
+        XCTAssertEqual(decoded.metadata, metadata)
+        XCTAssertEqual(decoded.notes, notes)
+    }
+
+    func testExistingPlainMermaidSourceStillLoadsAsSource() {
+        let source = "sequenceDiagram\n    Alice->>Bob: Hello"
+        let decoded = MermaidDocument.decodePersistedText(source)
+
+        XCTAssertEqual(decoded.source, source)
+        XCTAssertEqual(decoded.metadata.diagramType, .sequence)
+        XCTAssertEqual(decoded.notes, "")
+    }
+
     func testReadableContentTypesIncludesMermaidSource() {
         XCTAssertTrue(MermaidDocument.readableContentTypes.contains(.mermaidSource))
     }

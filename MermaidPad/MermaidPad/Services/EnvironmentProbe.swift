@@ -58,6 +58,26 @@ actor EnvironmentProbe {
 
     private var cached: EnvironmentStatus?
 
+    static let executableSearchPath = [
+        "/opt/homebrew/bin",
+        "/opt/homebrew/sbin",
+        "/usr/local/bin",
+        "/usr/local/sbin",
+        "/usr/bin",
+        "/bin",
+        "/usr/sbin",
+        "/sbin"
+    ].joined(separator: ":")
+
+    static func processEnvironment() -> [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        let existingPath = env["PATH"] ?? ""
+        env["PATH"] = existingPath.isEmpty
+            ? executableSearchPath
+            : "\(executableSearchPath):\(existingPath)"
+        return env
+    }
+
     /// Returns a cached result, or probes the environment if the cache is cold.
     func status() async -> EnvironmentStatus {
         if let cached { return cached }
@@ -180,6 +200,7 @@ actor EnvironmentProbe {
             let result = try? await Process.runAsync(
                 launchPath: "/usr/bin/which",
                 arguments: [name],
+                environment: Self.processEnvironment(),
                 timeout: 5
             ),
             result.exitCode == 0
@@ -195,6 +216,7 @@ actor EnvironmentProbe {
             let result = try? await Process.runAsync(
                 launchPath: executable,
                 arguments: [flag],
+                environment: Self.processEnvironment(),
                 timeout: 5
             ),
             result.exitCode == 0

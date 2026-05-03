@@ -1,46 +1,19 @@
 import unittest
+from types import SimpleNamespace
 
+from app.render.jobs import WorkerResult
 from app.render.service import RenderLifecycleInput, RenderLifecycleService
 from app.renderer import RenderResult
 from app.state.keys import SessionKey as K
 
 
-class FakeFuture:
-    def __init__(self, *, result: RenderResult | None = None, done: bool = False, error: Exception | None = None) -> None:
-        self._result = result
-        self._done = done
-        self._error = error
-        self.cancel_calls = 0
-
-    def done(self) -> bool:
-        return self._done
-
-    def result(self):
-        if self._error is not None:
-            raise self._error
-        return self._result
-
-    def cancel(self) -> bool:
-        self.cancel_calls += 1
-        if self._done:
-            return False
-        self._done = True
-        return True
-
-    def running(self) -> bool:
-        return not self._done
-
-    def set_result(self, result: RenderResult) -> None:
-        self._result = result
-        self._done = True
-
-
-def _ok_svg_result(render_ms: float = 7.5) -> RenderResult:
+def _ok_result(fmt: str = "svg") -> RenderResult:
+    payload = b"<svg/>" if fmt == "svg" else b"PNG"
     return RenderResult(
         ok=True,
-        output_bytes=b"<svg/>",
-        output_name="diagram.svg",
-        render_ms=render_ms,
+        output_bytes=payload,
+        output_name=f"diagram.{fmt}",
+        render_ms=7.0,
         cache_hit=False,
         stdout="",
         stderr="",
@@ -49,30 +22,16 @@ def _ok_svg_result(render_ms: float = 7.5) -> RenderResult:
     )
 
 
-def _ok_png_result() -> RenderResult:
-    return RenderResult(
-        ok=True,
-        output_bytes=b"PNG",
-        output_name="diagram.png",
-        render_ms=3.0,
-        cache_hit=False,
-        stdout="",
-        stderr="",
-        error=None,
-        command=["mmdc"],
-    )
-
-
-def _err_result() -> RenderResult:
+def _fail_result() -> RenderResult:
     return RenderResult(
         ok=False,
         output_bytes=None,
         output_name=None,
-        render_ms=4.2,
+        render_ms=12.0,
         cache_hit=False,
         stdout="",
-        stderr="parse error",
-        error="parse error",
+        stderr="lexical error",
+        error="lexical error",
         command=["mmdc"],
     )
 
@@ -97,149 +56,105 @@ def _base_input(**overrides) -> RenderLifecycleInput:
     return RenderLifecycleInput(**payload)
 
 
+class FakeRegistry:
+    def __init__(self) -> None:
+        self.running_by_owner: dict[str, int] = {}
+        self.pending_by_owner: dict[str, int] = {}
+        self._completed: dict[str, list[WorkerResult]] = {}
+        self.last_submitted = None
+
+    def mark_submitted(self, job) -> None:
+        self.running_by_owner[job.owner_id] = job.job_id
+        self.pending_by_owner[job.owner_id] = 1
+        self.last_submitted = job
+
+    def mark_completed(self, result: WorkerResult) -> None:
+        self.running_by_owner.pop(result.owner_id, None)
+        self.pending_by_owner[result.owner_id] = 0
+        self._completed.setdefault(result.owner_id, []).append(result)
+
+    def pop_completed(self, owner_id: str) -> list[WorkerResult]:
+        items = list(self._completed.get(owner_id, []))
+        self._completed[owner_id] = []
+        return items
+
+    def snapshot(self, owner_id: str):
+        return SimpleNamespace(
+            running_job_id=self.running_by_owner.get(owner_id),
+            pending_count=self.pending_by_owner.get(owner_id, 0),
+        )
+
+
+class FakeWorker:
+    def __init__(self, registry: FakeRegistry) -> None:
+        self.registry = registry
+        self.jobs = []
+
+    def submit(self, job) -> None:
+        self.jobs.append(job)
+        self.registry.mark_submitted(job)
+
+    def complete_last(self, result: RenderResult) -> None:
+        job = self.jobs[-1]
+        self.registry.mark_completed(
+            WorkerResult(
+                owner_id=job.owner_id,
+                job_id=job.job_id,
+                intent_id=job.intent_id,
+                revision=job.revision,
+                render_key=job.render_key,
+                result=result,
+                completed_at=99.0,
+            )
+        )
+
+    def stop(self) -> None:
+        return
+
+
 class RenderServiceTests(unittest.TestCase):
-    def test_live_debounce_then_async_render_and_complete(self) -> None:
-        now_values = [100.0, 100.1, 100.7, 100.8]
-        now_index = {"i": 0}
-
-        def now_fn() -> float:
-            value = now_values[now_index["i"]]
-            now_index["i"] = min(now_index["i"] + 1, len(now_values) - 1)
-            return value
-
-        futures: list[FakeFuture] = []
-
-        def submit_render(_request):
-            future = FakeFuture(result=_ok_svg_result(), done=False)
-            futures.append(future)
-            return future
-
-        service = RenderLifecycleService(now_fn=now_fn, submit_render_fn=submit_render)
-        session: dict[str, object] = {
-            K.RENDER_QUEUE_STATE: {},
-            K.RENDER_STATUS: "idle",
-            K.RENDERED_OUTPUT_BYTES: None,
-            K.RENDERED_KEY: None,
-        }
-
-        out1 = service.execute(session, _base_input())
-        self.assertEqual(out1.status, "debouncing")
-        self.assertTrue(out1.should_request_rerun)
-
-        out2 = service.execute(session, _base_input())
-        self.assertEqual(out2.status, "debouncing")
-        self.assertFalse(out2.should_request_rerun)
-
-        out3 = service.execute(session, _base_input())
-        self.assertEqual(out3.status, "rendering")
-        self.assertTrue(out3.should_request_rerun)
-        self.assertIsNone(out3.render_result)
-
-        futures[0].set_result(_ok_svg_result())
-        out4 = service.execute(session, _base_input())
-        self.assertEqual(out4.status, "success")
-        self.assertIsNotNone(out4.render_result)
-        self.assertEqual(session[K.RENDERED_OUTPUT_BYTES], b"<svg/>")
-
-    def test_parse_error_sets_status_and_skips_submit(self) -> None:
-        calls = {"submit": 0}
-
-        def submit_render(_request):
-            calls["submit"] += 1
-            return FakeFuture(result=_ok_svg_result(), done=False)
-
-        service = RenderLifecycleService(now_fn=lambda: 1.0, submit_render_fn=submit_render)
-        session: dict[str, object] = {K.RENDER_QUEUE_STATE: {}, K.RENDER_STATUS: "idle"}
-        out = service.execute(
-            session,
-            _base_input(parse_error="Invalid theme variables JSON"),
-        )
-        self.assertEqual(out.status, "parse_error")
-        self.assertEqual(calls["submit"], 0)
-
-    def test_manual_render_forces_execution(self) -> None:
-        futures: list[FakeFuture] = []
-
-        def submit_render(_request):
-            future = FakeFuture(result=_ok_png_result(), done=False)
-            futures.append(future)
-            return future
-
-        service = RenderLifecycleService(now_fn=lambda: 20.0, submit_render_fn=submit_render)
-        session: dict[str, object] = {
-            K.RENDER_QUEUE_STATE: {},
-            K.RENDER_STATUS: "idle",
-            K.RENDERED_OUTPUT_BYTES: b"OLD",
-            K.RENDERED_KEY: "old-key",
-        }
-
-        out1 = service.execute(
-            session,
-            _base_input(
-                output_format="png",
-                manual_render=True,
-                has_existing_output=True,
-                rendered_key="old-key",
-            ),
-        )
-        self.assertEqual(out1.status, "rendering")
-        self.assertEqual(session[K.RENDERED_OUTPUT_BYTES], b"OLD")
-
-        futures[0].set_result(_ok_png_result())
-        out2 = service.execute(
-            session,
-            _base_input(
-                output_format="png",
-                live_preview=False,
-                manual_render=False,
-                has_existing_output=True,
-                rendered_key="old-key",
-            ),
-        )
-        self.assertEqual(out2.status, "success")
-        self.assertEqual(session[K.RENDERED_OUTPUT_BYTES], b"PNG")
-
-    def test_failed_render_result_updates_status(self) -> None:
-        future = FakeFuture(result=_err_result(), done=False)
-
-        service = RenderLifecycleService(
-            now_fn=lambda: 9.0,
-            submit_render_fn=lambda _request: future,
-        )
-        session: dict[str, object] = {
-            K.RENDER_QUEUE_STATE: {},
-            K.RENDER_STATUS: "idle",
-            K.RENDERED_OUTPUT_BYTES: b"OLD",
-            K.RENDERED_KEY: "old",
-        }
-
-        out1 = service.execute(session, _base_input(manual_render=True))
-        self.assertEqual(out1.status, "rendering")
-
-        future.set_result(_err_result())
-        out2 = service.execute(session, _base_input(live_preview=False))
-        self.assertEqual(out2.status, "error")
-        self.assertEqual(session[K.RENDERED_OUTPUT_BYTES], None)
-        self.assertIn("parse", str(session[K.RENDER_ERROR]))
-
-    def test_superseded_old_result_does_not_overwrite_newer_render(self) -> None:
-        now_values = [1.0, 1.05, 1.1, 1.2, 1.3]
+    def test_idle_to_starting_running_success_transition(self) -> None:
+        now_values = [10.0, 10.1, 10.2]
         idx = {"i": 0}
 
-        def now_fn() -> float:
+        def now_fn():
             value = now_values[idx["i"]]
             idx["i"] = min(idx["i"] + 1, len(now_values) - 1)
             return value
 
-        old_future = FakeFuture(result=_ok_svg_result(render_ms=8.0), done=False)
-        new_future = FakeFuture(result=_ok_png_result(), done=False)
-        submit_calls = {"count": 0}
+        registry = FakeRegistry()
+        worker = FakeWorker(registry)
+        service = RenderLifecycleService(now_fn=now_fn, registry=registry, worker=worker)
+        session: dict[str, object] = {K.RENDER_QUEUE_STATE: {}, K.RENDER_STATUS: "idle"}
 
-        def submit_render(_request):
-            submit_calls["count"] += 1
-            return old_future if submit_calls["count"] == 1 else new_future
+        out1 = service.execute(session, _base_input(manual_render=True))
+        self.assertEqual(out1.status, "starting")
+        self.assertTrue(out1.should_request_rerun)
 
-        service = RenderLifecycleService(now_fn=now_fn, submit_render_fn=submit_render)
+        out2 = service.execute(session, _base_input(live_preview=False))
+        self.assertEqual(out2.status, "running")
+
+        worker.complete_last(_ok_result("svg"))
+        out3 = service.execute(session, _base_input(live_preview=False))
+        self.assertEqual(out3.status, "success")
+        self.assertEqual(session[K.RENDERED_OUTPUT_BYTES], b"<svg/>")
+
+    def test_failure_path_updates_state(self) -> None:
+        registry = FakeRegistry()
+        worker = FakeWorker(registry)
+        service = RenderLifecycleService(now_fn=lambda: 1.0, registry=registry, worker=worker)
+        session: dict[str, object] = {K.RENDER_QUEUE_STATE: {}, K.RENDER_STATUS: "idle"}
+
+        service.execute(session, _base_input(manual_render=True))
+        worker.complete_last(_fail_result())
+        out = service.execute(session, _base_input(live_preview=False))
+        self.assertEqual(out.status, "failed")
+        self.assertIn("lexical", str(session[K.RENDER_ERROR]))
+
+    def test_superseded_result_is_discarded(self) -> None:
+        registry = FakeRegistry()
+        worker = FakeWorker(registry)
+        service = RenderLifecycleService(now_fn=lambda: 1.0, registry=registry, worker=worker)
         session: dict[str, object] = {
             K.RENDER_QUEUE_STATE: {},
             K.RENDER_STATUS: "idle",
@@ -247,11 +162,7 @@ class RenderServiceTests(unittest.TestCase):
             K.RENDERED_KEY: "keep-key",
         }
 
-        # Start old render.
-        out1 = service.execute(session, _base_input(source="flowchart TD\nA-->B\n", manual_render=True))
-        self.assertEqual(out1.status, "rendering")
-
-        # Queue newer render while old one is running.
+        service.execute(session, _base_input(source="flowchart TD\nA-->B\n", manual_render=True))
         out2 = service.execute(
             session,
             _base_input(
@@ -262,35 +173,97 @@ class RenderServiceTests(unittest.TestCase):
                 rendered_key="keep-key",
             ),
         )
-        self.assertIn(out2.status, {"cancel_requested", "rendering"})
+        self.assertEqual(out2.status, "queued")
 
-        # Old render completes but should be superseded.
-        old_future.set_result(_ok_svg_result(render_ms=9.1))
+        worker.complete_last(_ok_result("svg"))
         out3 = service.execute(
             session,
-            _base_input(
-                source="flowchart TD\nA-->C\n",
-                output_format="png",
-                live_preview=False,
-                manual_render=False,
-            ),
+            _base_input(source="flowchart TD\nA-->C\n", output_format="png", live_preview=False),
         )
-        self.assertIn(out3.status, {"rendering", "superseded"})
+        self.assertIn(out3.status, {"cancelled", "superseded", "starting"})
         self.assertEqual(session[K.RENDERED_OUTPUT_BYTES], b"KEEP")
 
-        # New render completes and should now apply.
-        new_future.set_result(_ok_png_result())
-        out4 = service.execute(
+    def test_manual_render_priority_bypasses_debounce(self) -> None:
+        registry = FakeRegistry()
+        worker = FakeWorker(registry)
+        service = RenderLifecycleService(now_fn=lambda: 30.0, registry=registry, worker=worker)
+        session: dict[str, object] = {K.RENDER_QUEUE_STATE: {}, K.RENDER_STATUS: "idle"}
+
+        out = service.execute(
             session,
             _base_input(
-                source="flowchart TD\nA-->C\n",
-                output_format="png",
-                live_preview=False,
-                manual_render=False,
+                manual_render=True,
+                debounce_ms=3000,
             ),
         )
-        self.assertEqual(out4.status, "success")
-        self.assertEqual(session[K.RENDERED_OUTPUT_BYTES], b"PNG")
+        self.assertEqual(out.status, "starting")
+
+    def test_parse_error_path(self) -> None:
+        registry = FakeRegistry()
+        worker = FakeWorker(registry)
+        service = RenderLifecycleService(now_fn=lambda: 2.0, registry=registry, worker=worker)
+        session: dict[str, object] = {K.RENDER_QUEUE_STATE: {}, K.RENDER_STATUS: "idle"}
+        out = service.execute(session, _base_input(parse_error="bad theme json"))
+        self.assertEqual(out.status, "parse_error")
+
+    def test_orphaned_active_job_is_recovered(self) -> None:
+        registry = FakeRegistry()
+        worker = FakeWorker(registry)
+        service = RenderLifecycleService(now_fn=lambda: 5.0, registry=registry, worker=worker)
+        session: dict[str, object] = {
+            K.RENDER_QUEUE_STATE: {
+                "status": "starting",
+                "active_job_id": 7,
+                "active_intent_id": 7,
+                "active_revision": 7,
+                "active_started_at": 1.0,
+                "current_intent_id": 7,
+                "authoritative_revision": 7,
+            },
+            K.RENDER_STATUS: "starting",
+        }
+        out = service.execute(session, _base_input(live_preview=False, manual_render=False))
+        self.assertEqual(out.status, "starting")
+        self.assertEqual(len(worker.jobs), 1)
+
+    def test_completed_results_are_scoped_to_session_owner(self) -> None:
+        registry = FakeRegistry()
+        worker = FakeWorker(registry)
+        service = RenderLifecycleService(now_fn=lambda: 1.0, registry=registry, worker=worker)
+        session_a: dict[str, object] = {
+            K.RENDER_OWNER_ID: "owner-a",
+            K.RENDER_QUEUE_STATE: {},
+            K.RENDER_STATUS: "idle",
+        }
+        session_b: dict[str, object] = {
+            K.RENDER_OWNER_ID: "owner-b",
+            K.RENDER_QUEUE_STATE: {},
+            K.RENDER_STATUS: "idle",
+        }
+
+        service.execute(session_a, _base_input(source="flowchart TD\nA-->B\n", manual_render=True))
+        service.execute(session_b, _base_input(source="flowchart TD\nC-->D\n", manual_render=True))
+
+        first_job = worker.jobs[0]
+        registry.mark_completed(
+            WorkerResult(
+                owner_id=first_job.owner_id,
+                job_id=first_job.job_id,
+                intent_id=first_job.intent_id,
+                revision=first_job.revision,
+                render_key=first_job.render_key,
+                result=_ok_result("svg"),
+                completed_at=99.0,
+            )
+        )
+
+        out_b = service.execute(session_b, _base_input(source="flowchart TD\nC-->D\n", live_preview=False))
+        self.assertEqual(out_b.status, "running")
+        self.assertIsNone(session_b.get(K.RENDERED_OUTPUT_BYTES))
+
+        out_a = service.execute(session_a, _base_input(source="flowchart TD\nA-->B\n", live_preview=False))
+        self.assertEqual(out_a.status, "success")
+        self.assertEqual(session_a[K.RENDERED_OUTPUT_BYTES], b"<svg/>")
 
 
 if __name__ == "__main__":

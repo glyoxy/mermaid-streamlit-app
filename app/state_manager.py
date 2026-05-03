@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import time
+import uuid
 
 import streamlit as st
 try:
@@ -38,8 +39,10 @@ def init_state(default_diagram: str) -> None:
         K.RENDER_STDERR: "",
         K.RENDER_MS: None,
         K.RENDER_CACHE_HIT: False,
+        K.RENDER_OWNER_ID: uuid.uuid4().hex,
         K.PREVIEW_ZOOM: 100,
         K.FIT_TO_WIDTH: False,
+        K.PREVIEW_COLLAPSED: False,
         K.CLOSE_REQUESTED: False,
         K.RENDER_NOTICE: None,
         K.AUTO_OPEN_PREVIEW: False,

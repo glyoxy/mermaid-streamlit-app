@@ -63,6 +63,7 @@ extension Process {
     static func runAsync(
         launchPath: String,
         arguments: [String],
+        environment: [String: String]? = nil,
         timeout: TimeInterval = 30
     ) async throws -> ProcessResult {
 
@@ -71,6 +72,9 @@ extension Process {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: launchPath)
             process.arguments = arguments
+            if let environment {
+                process.environment = environment
+            }
 
             let stdoutPipe = Pipe()
             let stderrPipe = Pipe()

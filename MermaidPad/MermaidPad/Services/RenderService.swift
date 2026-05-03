@@ -104,6 +104,7 @@ actor RenderService {
             let result = try await Process.runAsync(
                 launchPath: mmdcPath,
                 arguments: mmdcArgs(input: inputURL.path, output: outputURL.path, theme: theme),
+                environment: EnvironmentProbe.processEnvironment(),
                 timeout: renderTimeout
             )
             return try buildResult(
@@ -119,6 +120,7 @@ actor RenderService {
             let result = try await Process.runAsync(
                 launchPath: npxPath,
                 arguments: npxArgs(input: inputURL.path, output: outputURL.path, theme: theme),
+                environment: EnvironmentProbe.processEnvironment(),
                 timeout: renderTimeout
             )
             return try buildResult(

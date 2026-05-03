@@ -57,6 +57,7 @@ private enum PreviewState {
 struct PreviewView: View {
 
     @Binding var document: MermaidDocument
+    var renderRequestID: UUID? = nil
 
     @State private var state: PreviewState = .idle
     @State private var renderTask: Task<Void, Never>?
@@ -75,6 +76,9 @@ struct PreviewView: View {
         }
         .onChange(of: document.source) { _, _ in
             scheduleRender()
+        }
+        .onChange(of: renderRequestID) { _, _ in
+            scheduleRender(immediate: true)
         }
         .onAppear {
             scheduleRender()

@@ -1,58 +1,55 @@
 // EditorView.swift
 // MermaidPad
 //
-// Plain-text editor for Mermaid source.
-// Syntax highlighting and line numbers are deferred to Slice 3.
-// The diagram type badge and stats update reactively as the user types,
-// because diagramType is a computed property on MermaidDocument.
+// Slice 3: editor column with toolbar, validation banner, and text editor.
+//
+// Layout (top to bottom):
+//   EditorToolbar  — diagram type badge + Snippets / Clear / Reset / Render
+//   Divider
+//   ValidationBanner (conditional) — shown when DiagramValidator finds issues
+//   Divider (conditional)
+//   TextEditor     — monospaced source editing
+//
+// Validation runs synchronously on every source change.  It is fast enough
+// (~microseconds) that no debounce is needed.  Results are stored locally;
+// neither PreviewView nor MainSplitView see the ValidationResult.
+//
+// The `onRenderRequested` closure is called when the user presses Render in
+// the toolbar.  MainSplitView wires this to a UUID toggle that PreviewView
+// observes, triggering an immediate render.
 
 import SwiftUI
 
 struct EditorView: View {
 
     @Binding var document: MermaidDocument
+    var onRenderRequested: () -> Void
+
+    @State private var validationResult: ValidationResult = .valid
+    @State private var showValidationDivider = false
+
+    // MARK: - Body
 
     var body: some View {
         VStack(spacing: 0) {
 
-            // ── Toolbar ──────────────────────────────────────────────────────
-            HStack(spacing: 12) {
-                // Diagram type badge
-                Label(
-                    document.diagramType.displayName,
-                    systemImage: document.diagramType.systemImage
-                )
-                .font(.caption.weight(.medium))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Color.accentColor.opacity(0.12), in: Capsule())
-                .foregroundStyle(Color.accentColor)
-
-                Spacer()
-
-                // Stats
-                Group {
-                    Text("\(document.lineCount) lines")
-                    Text("·")
-                    Text("\(document.characterCount) chars")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-                // Large-diagram warning
-                if document.isLarge {
-                    Label("Large", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.orange)
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.bar)
+            EditorToolbar(
+                diagramType:     document.diagramType,
+                onRender:        onRenderRequested,
+                onReset:         resetToSample,
+                onClear:         clearSource,
+                onInsertSnippet: insertSnippet
+            )
 
             Divider()
 
-            // ── Text editor ──────────────────────────────────────────────────
+            // Validation banner — rendered only when there are issues.
+            if !validationResult.isEmpty {
+                ValidationBanner(result: validationResult)
+                Divider()
+            }
+
+            // TextEditor fills the remaining space.
             TextEditor(text: $document.source)
                 .font(.system(.body, design: .monospaced))
                 .scrollContentBackground(.hidden)
@@ -61,10 +58,38 @@ struct EditorView: View {
         }
         .navigationTitle("Editor")
         .navigationSubtitle(document.diagramType.displayName)
+        .onAppear {
+            validate()
+        }
+        .onChange(of: document.source) { _, _ in
+            validate()
+        }
+    }
+
+    // MARK: - Validation
+
+    private func validate() {
+        validationResult = DiagramValidator.validate(source: document.source)
+    }
+
+    // MARK: - Toolbar actions
+
+    private func resetToSample() {
+        document.source = MermaidDocument.defaultSource
+    }
+
+    private func clearSource() {
+        document.source = ""
+    }
+
+    private func insertSnippet(_ source: String) {
+        document.source = source
     }
 }
 
+// MARK: - Preview
+
 #Preview {
-    EditorView(document: .constant(MermaidDocument()))
+    EditorView(document: .constant(MermaidDocument()), onRenderRequested: {})
         .frame(width: 500, height: 600)
 }

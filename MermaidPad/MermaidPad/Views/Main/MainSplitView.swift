@@ -14,6 +14,7 @@ struct MainSplitView: View {
     @Binding var document: MermaidDocument
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var renderRequestID = UUID()
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -25,13 +26,16 @@ struct MainSplitView: View {
         } content: {
 
             // ── Editor ─────────────────────────────────────────────────────
-            EditorView(document: $document)
+            EditorView(
+                document: $document,
+                onRenderRequested: { renderRequestID = UUID() }
+            )
                 .navigationSplitViewColumnWidth(min: 300, ideal: 480)
 
         } detail: {
 
             // ── Preview ────────────────────────────────────────────────────
-            PreviewView(document: $document)
+            PreviewView(document: $document, renderRequestID: renderRequestID)
                 .navigationSplitViewColumnWidth(min: 260, ideal: 420)
 
         }

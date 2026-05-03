@@ -1,0 +1,62 @@
+name: MermaidPad
+
+options:
+  bundleIdPrefix: com.mermaidpad
+  deploymentTarget:
+    macOS: "14.0"
+  defaultConfig: Debug
+  groupSortPosition: top
+  createIntermediateGroups: true
+
+configs:
+  Debug: debug
+  Release: release
+
+targets:
+  MermaidPad:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: MermaidPad/App
+      - path: MermaidPad/Extensions
+      - path: MermaidPad/Models
+      - path: MermaidPad/Services
+      - path: MermaidPad/Views
+    resources:
+      - path: MermaidPad/Resources/Assets.xcassets
+    info:
+      path: MermaidPad/Resources/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mermaidpad.MermaidPad
+        CODE_SIGN_ENTITLEMENTS: MermaidPad/Resources/MermaidPad.entitlements
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: "NO"
+        SWIFT_VERSION: "5.9"
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        # These two are required for xcodebuild to resolve the macOS platform
+        SDKROOT: macosx
+        SUPPORTED_PLATFORMS: macosx
+      Debug:
+        SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+        DEBUG_INFORMATION_FORMAT: dwarf
+      Release:
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
+        DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+
+  MermaidPadTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: MermaidPadTests
+    dependencies:
+      - target: MermaidPad
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mermaidpad.MermaidPadTests
+        SWIFT_VERSION: "5.9"
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        SDKROOT: macosx
+        SUPPORTED_PLATFORMS: macosx

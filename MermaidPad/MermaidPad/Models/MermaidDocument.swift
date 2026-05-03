@@ -15,6 +15,9 @@ extension UTType {
     /// recognises .mmd and .mermaid extensions as belonging to MermaidPad.
     static let mermaidSource = UTType(exportedAs: "com.mermaidpad.mermaid-source")
 
+    /// com.mermaidpad.workspace — JSON workspace containing multiple diagrams.
+    static let mermaidWorkspace = UTType(exportedAs: "com.mermaidpad.workspace")
+
     /// net.daringfireball.markdown — the de-facto Markdown UTI.  Apple does
     /// not provide a built-in `UTType.markdown` constant, so we declare one
     /// here as an *imported* type (we don't own it).
@@ -49,6 +52,8 @@ struct MermaidDocument: FileDocument {
     var source: String
     var metadata: DiagramMetadata
     var notes: String
+    var workspace: MermaidWorkspace?
+    var activeDiagramID: UUID?
 
     // ── Computed helpers ─────────────────────────────────────────────────────
 
@@ -74,14 +79,18 @@ struct MermaidDocument: FileDocument {
         lineCount > 500 || characterCount > 12_000
     }
 
+    var isWorkspace: Bool {
+        workspace != nil
+    }
+
     // ── FileDocument ─────────────────────────────────────────────────────────
 
     static var readableContentTypes: [UTType] {
-        [.mermaidSource, .plainText, .markdownSource]
+        [.mermaidWorkspace, .mermaidSource, .plainText, .markdownSource]
     }
 
     static var writableContentTypes: [UTType] {
-        [.mermaidSource, .plainText]
+        [.mermaidWorkspace, .mermaidSource, .plainText]
     }
 
     init(
@@ -93,6 +102,25 @@ struct MermaidDocument: FileDocument {
         self.metadata = metadata
         self.metadata.diagramType = DiagramType.detect(from: source)
         self.notes = notes
+        self.workspace = nil
+        self.activeDiagramID = nil
+    }
+
+    init(workspace: MermaidWorkspace, activeDiagramID: UUID? = nil) {
+        var resolvedWorkspace = workspace
+        if resolvedWorkspace.diagrams.isEmpty {
+            resolvedWorkspace.addDiagram(WorkspaceDiagram())
+        }
+
+        let activeID = activeDiagramID ?? resolvedWorkspace.diagrams.first?.id
+        let active = resolvedWorkspace.diagrams.first { $0.id == activeID } ?? resolvedWorkspace.diagrams[0]
+
+        self.source = active.source
+        self.metadata = active.metadata
+        self.metadata.diagramType = DiagramType.detect(from: active.source)
+        self.notes = active.notes
+        self.workspace = resolvedWorkspace
+        self.activeDiagramID = active.id
     }
 
     init(configuration: ReadConfiguration) throws {
@@ -103,25 +131,133 @@ struct MermaidDocument: FileDocument {
             throw CocoaError(.fileReadCorruptFile)
         }
 
-        let decoded = MermaidDocument.decodePersistedText(text)
-        self.source = decoded.source
-        self.metadata = decoded.metadata
-        self.metadata.diagramType = DiagramType.detect(from: decoded.source)
-        self.notes = decoded.notes
+        if let decodedWorkspace = MermaidDocument.decodeWorkspaceText(text) {
+            // Inline the workspace-init logic — Swift prohibits mixing self.init(…)
+            // delegation with direct property assignment in sibling branches.
+            var resolvedWorkspace = decodedWorkspace
+            if resolvedWorkspace.diagrams.isEmpty {
+                resolvedWorkspace.addDiagram(WorkspaceDiagram())
+            }
+            let activeID = resolvedWorkspace.diagrams.first?.id
+            let active   = resolvedWorkspace.diagrams.first { $0.id == activeID }
+                        ?? resolvedWorkspace.diagrams[0]
+            self.source          = active.source
+            self.metadata        = active.metadata
+            self.metadata.diagramType = DiagramType.detect(from: active.source)
+            self.notes           = active.notes
+            self.workspace       = resolvedWorkspace
+            self.activeDiagramID = active.id
+        } else {
+            let decoded = MermaidDocument.decodePersistedText(text)
+            self.source          = decoded.source
+            self.metadata        = decoded.metadata
+            self.metadata.diagramType = DiagramType.detect(from: decoded.source)
+            self.notes           = decoded.notes
+            self.workspace       = nil
+            self.activeDiagramID = nil
+        }
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        let data = MermaidDocument.encodePersistedText(
-            source: source,
-            metadata: metadataForPersistence(),
-            notes: notes
-        ).data(using: .utf8) ?? Data()
+        let data: Data
+        if let workspace {
+            data = MermaidDocument.encodeWorkspace(workspaceForPersistence(workspace)) ?? Data()
+        } else {
+            data = MermaidDocument.encodePersistedText(
+                source: source,
+                metadata: metadataForPersistence(),
+                notes: notes
+            ).data(using: .utf8) ?? Data()
+        }
         return FileWrapper(regularFileWithContents: data)
     }
 
     mutating func markUpdated() {
         metadata.updatedAt = Date()
         metadata.diagramType = diagramType
+        syncActiveDiagram()
+        workspace?.updatedAt = Date()
+    }
+
+    mutating func createWorkspace() {
+        guard workspace == nil else { return }
+
+        let diagram = WorkspaceDiagram(
+            source: source,
+            metadata: metadataForPersistence(),
+            notes: notes
+        )
+        workspace = MermaidWorkspace(
+            name: metadata.title.isEmpty ? "Untitled Workspace" : metadata.title,
+            description: metadata.description,
+            diagrams: [diagram]
+        )
+        activeDiagramID = diagram.id
+    }
+
+    mutating func addDiagramToWorkspace() {
+        if workspace == nil {
+            createWorkspace()
+        } else {
+            syncActiveDiagram()
+        }
+
+        var newMetadata = DiagramMetadata(title: "Untitled Diagram")
+        newMetadata.diagramType = .flowchart
+        let diagram = WorkspaceDiagram(
+            source: MermaidDocument.defaultSource,
+            metadata: newMetadata,
+            notes: ""
+        )
+        workspace?.addDiagram(diagram)
+        loadDiagram(diagram)
+    }
+
+    mutating func selectDiagram(id: UUID) {
+        guard let diagram = workspace?.diagrams.first(where: { $0.id == id }) else { return }
+        syncActiveDiagram()
+        loadDiagram(diagram)
+    }
+
+    mutating func renameDiagram(id: UUID, title: String) {
+        syncActiveDiagram()
+        guard
+            var workspace,
+            let index = workspace.diagrams.firstIndex(where: { $0.id == id })
+        else { return }
+
+        workspace.diagrams[index].metadata.title = title
+        workspace.diagrams[index].metadata.updatedAt = Date()
+        workspace.updatedAt = Date()
+        self.workspace = workspace
+
+        if id == activeDiagramID {
+            metadata.title = title
+            metadata.updatedAt = workspace.diagrams[index].metadata.updatedAt
+        }
+    }
+
+    mutating func deleteDiagram(id: UUID) {
+        syncActiveDiagram()
+        guard var workspace else { return }
+        workspace.removeDiagram(id: id)
+
+        if workspace.diagrams.isEmpty {
+            let fallback = WorkspaceDiagram()
+            workspace.addDiagram(fallback)
+        }
+
+        self.workspace = workspace
+
+        if id == activeDiagramID || activeDiagramID == nil {
+            loadDiagram(workspace.diagrams[0])
+        }
+    }
+
+    mutating func addRelatedDiagramID(_ id: UUID) {
+        guard !metadata.relatedDiagramIDs.contains(id) else { return }
+        metadata.relatedDiagramIDs.append(id)
+        markUpdated()
     }
 
     static func encodePersistedText(
@@ -176,9 +312,57 @@ struct MermaidDocument: FileDocument {
         return (remainingSource, payload.metadata, payload.notes)
     }
 
+    static func encodeWorkspace(_ workspace: MermaidWorkspace) -> Data? {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try? encoder.encode(workspace)
+    }
+
+    static func decodeWorkspaceText(_ text: String) -> MermaidWorkspace? {
+        guard let data = text.data(using: .utf8) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(MermaidWorkspace.self, from: data)
+    }
+
     private func metadataForPersistence() -> DiagramMetadata {
         var copy = metadata
         copy.diagramType = diagramType
+        return copy
+    }
+
+    private mutating func syncActiveDiagram() {
+        guard
+            var workspace,
+            let activeDiagramID,
+            let index = workspace.diagrams.firstIndex(where: { $0.id == activeDiagramID })
+        else { return }
+
+        workspace.diagrams[index].source = source
+        workspace.diagrams[index].metadata = metadataForPersistence()
+        workspace.diagrams[index].notes = notes
+        self.workspace = workspace
+    }
+
+    private mutating func loadDiagram(_ diagram: WorkspaceDiagram) {
+        source = diagram.source
+        metadata = diagram.metadata
+        metadata.diagramType = DiagramType.detect(from: diagram.source)
+        notes = diagram.notes
+        activeDiagramID = diagram.id
+    }
+
+    private func workspaceForPersistence(_ workspace: MermaidWorkspace) -> MermaidWorkspace {
+        guard
+            let activeDiagramID,
+            let index = workspace.diagrams.firstIndex(where: { $0.id == activeDiagramID })
+        else { return workspace }
+
+        var copy = workspace
+        copy.diagrams[index].source = source
+        copy.diagrams[index].metadata = metadataForPersistence()
+        copy.diagrams[index].notes = notes
         return copy
     }
 }

@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT.md
 
 Persistent memory for the `mermaid-streamlit-app` project and its planned
-SwiftUI companion app (MermaidPad). Updated: 2026-05-03.
+SwiftUI companion app (MermaidPad). Updated: 2026-05-04.
 
 ---
 
@@ -343,9 +343,71 @@ The `app.py` root shim uses `runpy.run_path()` to delegate to `app/app.py`, avoi
 1. ~~Stabilise current Python app and document risks.~~ ✓
 2. ~~Create MermaidPad macOS SwiftUI scaffold (Slice 1).~~ ✓ — `MermaidPad/` created 2026-05-03
 3. ~~Add `EnvironmentProbe`, `RenderService` actor, `WKWebView` preview (Slice 2).~~ ✓ — completed 2026-05-03
-4. **[NEXT]** Add `EditorToolbar`, `ValidationBanner`, `SnippetPanel` (Slice 3).
-5. Add `DiagnosticsView`, `ExportSheet`, `WelcomeView` (Slice 4).
-6. Add `PreferencesView`, `AppCommands` wiring, keyboard shortcuts (Slice 5).
+4. ~~Add `EditorToolbar`, `ValidationBanner`, `SnippetPanel`, export, inspector, templates (Slice 3).~~ ✓ — completed 2026-05-04
+5. **[NEXT]** Add `PreferencesView`, `AppCommands` menu wiring, keyboard shortcuts, render cache (Slice 4).
+6. Add workspace/multi-diagram management UI, workspace sidebar (Slice 5).
+
+### Slice 3 deliverables (completed 2026-05-04)
+
+**Scope originally planned:** `DiagramValidator`, `ValidationBanner`, `EditorToolbar`, `SnippetPanel`, manual Render trigger wiring.  
+**Scope as delivered:** all of the above plus `LintingService`, `LintPanel`, full export via `RenderService.export()`, `MetadataInspectorView`, `TemplateGalleryView`, `RendererDiagnosticsView`, workspace/multi-diagram model, and `DiagramMetadata` persistence.
+
+Files created or modified:
+
+| File | Purpose |
+|---|---|
+| `MermaidPad/Models/ValidationResult.swift` | `ValidationSeverity`, `ValidationIssue` (with `Rule` enum, 6 cases), `ValidationResult`; no SwiftUI dependency — pure value types |
+| `MermaidPad/Models/LintIssue.swift` | `LintSeverity`, `LintIssue` — lightweight value types for semantic linting results |
+| `MermaidPad/Models/DiagramMetadata.swift` | `DiagramMetadata: Codable` — title, description, tags, author, timestamps, relatedDiagramIDs; `tagText` binding helper |
+| `MermaidPad/Models/DiagramTemplate.swift` | `DiagramTemplate: Identifiable` — built-in diagram starter definition |
+| `MermaidPad/Models/MermaidWorkspace.swift` | `WorkspaceDiagram`, `MermaidWorkspace` — multi-diagram container; add/remove/replace helpers |
+| `MermaidPad/Models/ExportFormat.swift` | `ExportFormat: CaseIterable` — SVG, PNG, PDF with `UTType` and file extension |
+| `MermaidPad/Models/MermaidDocument.swift` | Extended with `metadata`, `notes`, `workspace`, `activeDiagramID`; `markUpdated()`; workspace CRUD methods; base64-JSON metadata persistence header; **fixed `init(configuration:)` delegating-init compile error** |
+| `MermaidPad/Services/DiagramValidator.swift` | 6 heuristic rules: `checkUnknownType`, `checkUnbalancedDelimiters`, `checkMalformedArrows`, `checkNodeCount`, `checkLabelLength`, `checkSourceLength`; all internal (unit-testable) |
+| `MermaidPad/Services/LintingService.swift` | `checkDiagramType`, `checkOrphanArrows`, `checkDuplicateNodeIDs`; results sorted errors-first |
+| `MermaidPad/Services/RenderService.swift` | Added `export(source:to:format:theme:) async throws -> ExportResult`; PNG and PDF export via mmdc/npx |
+| `MermaidPad/Services/TemplateService.swift` | 9 built-in templates: flowchart, sequence, class, ER, state, Gantt, timeline, journey, mindmap |
+| `MermaidPad/Views/Shared/ValidationBanner.swift` | Dismissible error/warning banner showing `result.leadIssue`; resets on result change |
+| `MermaidPad/Views/Shared/LintPanel.swift` | Collapsible issue list with row selection, line numbers, severity icons |
+| `MermaidPad/Views/Editor/EditorToolbar.swift` | Diagram-type badge, Render (⌘R), Reset, Clear, Snippets popover, Templates button |
+| `MermaidPad/Views/Editor/SnippetPanel.swift` | Two sections: full Templates (4 diagram starters) and Insert fragments (4 flow primitives) |
+| `MermaidPad/Views/Editor/EditorView.swift` | Added `onNewFromTemplate`, `lintIssues`, `scheduleLint()` (300 ms debounce), `LintPanel` at bottom; `sourceBinding` calls `markUpdated()` |
+| `MermaidPad/Views/Main/MainSplitView.swift` | Wired `renderRequestID` UUID toggle, `onRenderRequested`, `onNewFromTemplate`; `MetadataInspectorView` in `HSplitView`; `TemplateGalleryView` sheet |
+| `MermaidPad/Views/Preview/PreviewView.swift` | Added `renderRequestID` parameter and `onChange` trigger; full export via `NSSavePanel` + `RenderService.export()`; export notice alert; `RendererDiagnosticsView` sheet; `LintPanel` in error panel |
+| `MermaidPad/Views/Preview/RendererDiagnosticsView.swift` | Read-only environment check list with Refresh; calls `RenderService.invalidateEnvironmentCache()` |
+| `MermaidPad/Views/Inspector/MetadataInspectorView.swift` | Collapsible Metadata and Notes sections; bindings to `DiagramMetadata` fields; notes `TextEditor` |
+| `MermaidPad/Views/Templates/TemplateGalleryView.swift` | Searchable, filterable template gallery; `NavigationSplitView` list + detail; source preview |
+| `MermaidPadTests/DiagramValidatorTests.swift` | 28 unit tests covering all 6 rules (boundary conditions, comment stripping, sequence skip), `ValidationResult` helpers, and `ValidationIssue` equality semantics |
+
+**Test suite after Slice 3:** 99 tests, 0 failures.
+
+**Render-trigger wiring (Slice 3 design, now implemented):**
+```
+EditorToolbar Render button (⌘R)
+  → onRenderRequested() closure (EditorView → MainSplitView)
+  → MainSplitView: renderRequestID = UUID()
+  → PreviewView.onChange(of: renderRequestID)
+  → scheduleRender(immediate: true)   // bypasses 400 ms debounce
+```
+
+**Two-tier issue reporting in the editor:**
+
+| Tier | Source | Display | Purpose |
+|---|---|---|---|
+| Structural | `DiagramValidator` → `ValidationResult` | `ValidationBanner` (top of editor) | 6 rules from Python `validation.py`; shown immediately on source change |
+| Semantic | `LintingService` → `[LintIssue]` | `LintPanel` (bottom of editor and error panel) | Orphan arrows, duplicate node IDs, missing diagram type; 300 ms debounce |
+
+**Slice 3 known limitations (document for future slices):**
+
+| Limitation | Impact | Suggested fix |
+|---|---|---|
+| `AppCommands.swift` Render/Export menu items still disabled | Keyboard shortcut ⌘R in menu bar does nothing (toolbar shortcut works) | Wire `AppCommands` to a shared action model or `FocusedValue` (Slice 4) |
+| Workspace sidebar not implemented | Workspace/multi-diagram model is complete in `MermaidDocument` but no UI to switch diagrams | Add workspace panel to `SidebarView` (Slice 5) |
+| No render cache | Identical diagrams re-render on every request | `NSCache<NSString, NSData>` keyed on SHA-256(source + format + theme) in `RenderService` (Slice 4) |
+| Theme is always `"default"` | Diagrams may look washed out in dark mode | Observe `NSAppearance` and pass `"dark"` when appropriate (Slice 4 preferences) |
+| PNG/PDF export delegates entirely to mmdc/npx | Export fails if renderer is not installed | Same mitigation as render — provide clear diagnostics via `RendererDiagnosticsView` |
+
+---
 
 ### Slice 2 deliverables (completed 2026-05-03)
 

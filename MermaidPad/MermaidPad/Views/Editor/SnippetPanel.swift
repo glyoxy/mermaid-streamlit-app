@@ -1,7 +1,7 @@
 // SnippetPanel.swift
 // MermaidPad
 //
-// Slice 3: four starter templates shown in the Snippets popover.
+// Slice 3: starter templates and edit fragments shown in the Snippets popover.
 // `onInsert` is called with the chosen template source; the caller
 // is responsible for dismissing the popover and inserting the text.
 
@@ -16,7 +16,8 @@ struct Snippet: Identifiable {
     let systemImage: String
     let source: String
 
-    static let all: [Snippet] = [.flowchart, .sequence, .classDiagram, .gantt]
+    static let templates: [Snippet] = [.flowchart, .sequence, .classDiagram, .gantt]
+    static let fragments: [Snippet] = [.flowNode, .flowEdge, .flowDecision, .flowSubgraph]
 
     // MARK: Flowchart
     static let flowchart = Snippet(
@@ -93,6 +94,50 @@ struct Snippet: Identifiable {
             Deployment     :c1, after b2, 3d
         """
     )
+
+    // MARK: Flowchart edit fragments
+
+    static let flowNode = Snippet(
+        id: "flow-node",
+        name: "Node",
+        description: "Add a labelled flowchart node",
+        systemImage: "rectangle",
+        source: "    NEW[New step]"
+    )
+
+    static let flowEdge = Snippet(
+        id: "flow-edge",
+        name: "Edge",
+        description: "Connect two existing nodes",
+        systemImage: "arrow.right",
+        source: "    A --> B"
+    )
+
+    static let flowDecision = Snippet(
+        id: "flow-decision",
+        name: "Decision",
+        description: "Add a yes/no branch",
+        systemImage: "diamond",
+        source: """
+            Q{Decision?}
+            Q -->|Yes| Y[Yes path]
+            Q -->|No| N[No path]
+        """
+    )
+
+    static let flowSubgraph = Snippet(
+        id: "flow-subgraph",
+        name: "Subgraph",
+        description: "Group related steps",
+        systemImage: "rectangle.3.group",
+        source: """
+            subgraph Group
+                G1[First step]
+                G2[Second step]
+                G1 --> G2
+            end
+        """
+    )
 }
 
 // MARK: - SnippetPanel view
@@ -113,41 +158,57 @@ struct SnippetPanel: View {
 
             Divider()
 
-            ForEach(Snippet.all) { snippet in
-                Button {
-                    onInsert(snippet.source)
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: snippet.systemImage)
-                            .font(.body)
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 22, alignment: .center)
+            sectionTitle("Templates")
+            snippetList(Snippet.templates)
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(snippet.name)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.primary)
-                            Text(snippet.description)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+            Divider()
 
-                        Spacer()
-                    }
-                    .contentShape(Rectangle())
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                }
-                .buttonStyle(.plain)
-
-                if snippet.id != Snippet.all.last?.id {
-                    Divider().padding(.leading, 44)
-                }
-            }
+            sectionTitle("Insert")
+            snippetList(Snippet.fragments)
 
             Spacer(minLength: 8)
         }
         .frame(width: 290)
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .textCase(.uppercase)
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
+            .padding(.bottom, 4)
+    }
+
+    private func snippetList(_ snippets: [Snippet]) -> some View {
+        ForEach(snippets) { snippet in
+            Button {
+                onInsert(snippet.source)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: snippet.systemImage)
+                        .font(.body)
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 22, alignment: .center)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(snippet.name)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                        Text(snippet.description)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 

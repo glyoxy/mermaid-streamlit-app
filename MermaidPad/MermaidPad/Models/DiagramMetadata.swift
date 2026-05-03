@@ -13,6 +13,7 @@ struct DiagramMetadata: Codable, Equatable {
     var author: String
     var createdAt: Date
     var updatedAt: Date
+    var relatedDiagramIDs: [UUID]
 
     init(
         title: String = "Untitled",
@@ -21,7 +22,8 @@ struct DiagramMetadata: Codable, Equatable {
         diagramType: DiagramType = .unknown,
         author: String = "",
         createdAt: Date = Date(),
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        relatedDiagramIDs: [UUID] = []
     ) {
         self.title = title
         self.description = description
@@ -30,6 +32,7 @@ struct DiagramMetadata: Codable, Equatable {
         self.author = author
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.relatedDiagramIDs = relatedDiagramIDs
     }
 
     var tagText: String {

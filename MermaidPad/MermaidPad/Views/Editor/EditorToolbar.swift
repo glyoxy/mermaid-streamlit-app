@@ -12,6 +12,7 @@ struct EditorToolbar: View {
     // ── Inputs ───────────────────────────────────────────────────────────────
     let diagramType:     DiagramType
     let onRender:        () -> Void
+    let onNewFromTemplate: () -> Void
     let onReset:         () -> Void
     let onClear:         () -> Void
     let onInsertSnippet: (String) -> Void
@@ -32,6 +33,15 @@ struct EditorToolbar: View {
                 .foregroundStyle(Color.accentColor)
 
             Spacer()
+
+            Button {
+                onNewFromTemplate()
+            } label: {
+                Label("Templates", systemImage: "square.grid.2x2")
+                    .font(.caption.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+            .help("Create from template")
 
             // ── Snippets ─────────────────────────────────────────────────────
             Button {
@@ -95,6 +105,7 @@ struct EditorToolbar: View {
     EditorToolbar(
         diagramType:     .flowchart,
         onRender:        {},
+        onNewFromTemplate: {},
         onReset:         {},
         onClear:         {},
         onInsertSnippet: { _ in }

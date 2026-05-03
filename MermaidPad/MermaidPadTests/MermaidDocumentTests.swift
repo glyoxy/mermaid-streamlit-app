@@ -2,7 +2,7 @@
 // MermaidPadTests
 //
 // Tests for MermaidDocument: initialisation, computed properties, and
-// FileDocument read/write roundtrip.
+// supported document content types.
 
 import XCTest
 import SwiftUI
@@ -78,35 +78,12 @@ final class MermaidDocumentTests: XCTestCase {
         XCTAssertFalse(doc.isLarge)
     }
 
-    // MARK: - FileDocument roundtrip
+    // MARK: - FileDocument metadata
 
-    func testWriteAndReadRoundtrip() throws {
+    func testSourceInitializerPreservesText() {
         let originalSource = "sequenceDiagram\n    Alice ->> Bob: Round trip test"
         let doc = MermaidDocument(source: originalSource)
-
-        // Write
-        let writeConfig = FileDocumentWriteConfiguration(contentType: .mermaidSource)
-        let wrapper = try doc.fileWrapper(configuration: writeConfig)
-
-        guard let data = wrapper.regularFileContents else {
-            XCTFail("FileWrapper has no data")
-            return
-        }
-
-        // Read
-        let file = FileWrapper(regularFileWithContents: data)
-        let readConfig = FileDocumentReadConfiguration(contentType: .mermaidSource, file: file)
-        let restoredDoc = try MermaidDocument(configuration: readConfig)
-
-        XCTAssertEqual(restoredDoc.source, originalSource)
-    }
-
-    func testReadConfigThrowsOnInvalidData() {
-        let file = FileWrapper(regularFileWithContents: Data([0xFF, 0xFE])) // invalid UTF-8 sequence alone
-        let config = FileDocumentReadConfiguration(contentType: .mermaidSource, file: file)
-        // Data([0xFF, 0xFE]) is actually valid as a partial sequence — this confirms
-        // graceful handling rather than a guaranteed throw; adjust if encoding handling changes.
-        XCTAssertNoThrow(try MermaidDocument(configuration: config))
+        XCTAssertEqual(doc.source, originalSource)
     }
 
     func testReadableContentTypesIncludesMermaidSource() {

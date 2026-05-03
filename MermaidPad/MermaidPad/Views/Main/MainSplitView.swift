@@ -15,6 +15,8 @@ struct MainSplitView: View {
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var renderRequestID = UUID()
+    @State private var showingTemplateGallery = false
+    private let templates = TemplateService.builtInTemplates()
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -28,7 +30,8 @@ struct MainSplitView: View {
             // ── Editor ─────────────────────────────────────────────────────
             EditorView(
                 document: $document,
-                onRenderRequested: { renderRequestID = UUID() }
+                onRenderRequested: { renderRequestID = UUID() },
+                onNewFromTemplate: { showingTemplateGallery = true }
             )
                 .navigationSplitViewColumnWidth(min: 300, ideal: 480)
 
@@ -40,6 +43,12 @@ struct MainSplitView: View {
 
         }
         .navigationTitle("")   // title managed per-column
+        .sheet(isPresented: $showingTemplateGallery) {
+            TemplateGalleryView(templates: templates) { template in
+                document.source = template.mermaidSource
+                renderRequestID = UUID()
+            }
+        }
     }
 }
 

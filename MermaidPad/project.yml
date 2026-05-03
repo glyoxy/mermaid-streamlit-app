@@ -60,3 +60,4 @@ targets:
         MACOSX_DEPLOYMENT_TARGET: "14.0"
         SDKROOT: macosx
         SUPPORTED_PLATFORMS: macosx
+        GENERATE_INFOPLIST_FILE: "YES"

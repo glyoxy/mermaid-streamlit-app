@@ -24,9 +24,9 @@ struct EditorView: View {
 
     @Binding var document: MermaidDocument
     var onRenderRequested: () -> Void
+    var onNewFromTemplate: () -> Void
 
     @State private var validationResult: ValidationResult = .valid
-    @State private var showValidationDivider = false
 
     // MARK: - Body
 
@@ -36,6 +36,7 @@ struct EditorView: View {
             EditorToolbar(
                 diagramType:     document.diagramType,
                 onRender:        onRenderRequested,
+                onNewFromTemplate: onNewFromTemplate,
                 onReset:         resetToSample,
                 onClear:         clearSource,
                 onInsertSnippet: insertSnippet
@@ -83,13 +84,27 @@ struct EditorView: View {
     }
 
     private func insertSnippet(_ source: String) {
-        document.source = source
+        let trimmedSnippet = source.trimmingCharacters(in: .newlines)
+        guard !trimmedSnippet.isEmpty else { return }
+
+        if document.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            document.source = trimmedSnippet
+            return
+        }
+
+        document.source = document.source.trimmingCharacters(in: .newlines)
+            + "\n\n"
+            + trimmedSnippet
     }
 }
 
 // MARK: - Preview
 
 #Preview {
-    EditorView(document: .constant(MermaidDocument()), onRenderRequested: {})
+    EditorView(
+        document: .constant(MermaidDocument()),
+        onRenderRequested: {},
+        onNewFromTemplate: {}
+    )
         .frame(width: 500, height: 600)
 }

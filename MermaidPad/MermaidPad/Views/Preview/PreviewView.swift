@@ -16,6 +16,7 @@
 
 import SwiftUI
 import WebKit
+import AppKit
 
 // MARK: - WKWebView wrapper
 
@@ -52,6 +53,12 @@ private enum PreviewState {
     case failure(message: String)
 }
 
+private struct PreviewNotice: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
+}
+
 // MARK: - PreviewView
 
 struct PreviewView: View {
@@ -61,6 +68,10 @@ struct PreviewView: View {
 
     @State private var state: PreviewState = .idle
     @State private var renderTask: Task<Void, Never>?
+    @State private var exportTask: Task<Void, Never>?
+    @State private var exportNotice: PreviewNotice?
+    @State private var isExporting = false
+    @State private var showingDiagnostics = false
 
     // 400 ms debounce — short enough to feel responsive, long enough to
     // avoid a subprocess per keystroke.
@@ -85,6 +96,17 @@ struct PreviewView: View {
         }
         .onDisappear {
             renderTask?.cancel()
+            exportTask?.cancel()
+        }
+        .sheet(isPresented: $showingDiagnostics) {
+            RendererDiagnosticsView()
+        }
+        .alert(item: $exportNotice) { notice in
+            Alert(
+                title: Text(notice.title),
+                message: Text(notice.message),
+                dismissButton: .default(Text("OK"))
+            )
         }
     }
 
@@ -112,6 +134,34 @@ struct PreviewView: View {
                     .scaleEffect(0.6)
                     .frame(width: 16, height: 16)
             }
+
+            if isExporting {
+                ProgressView()
+                    .scaleEffect(0.6)
+                    .frame(width: 16, height: 16)
+            }
+
+            Button {
+                showingDiagnostics = true
+            } label: {
+                Image(systemName: "stethoscope")
+                    .font(.caption.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+            .help("Renderer diagnostics")
+
+            Menu {
+                ForEach(ExportFormat.allCases) { format in
+                    Button("Export \(format.displayName)...") {
+                        beginExport(format)
+                    }
+                }
+            } label: {
+                Label("Export", systemImage: "square.and.arrow.up")
+                    .font(.caption.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+            .disabled(isExporting || document.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
             Button {
                 scheduleRender(immediate: true)
@@ -247,6 +297,46 @@ struct PreviewView: View {
                 )
             } catch {
                 state = .failure(message: error.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: - Export
+
+    @MainActor
+    private func beginExport(_ format: ExportFormat) {
+        let source = document.source
+        guard !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+
+        let panel = NSSavePanel()
+        panel.title = "Export \(format.displayName)"
+        panel.nameFieldStringValue = "diagram.\(format.fileExtension)"
+        panel.allowedContentTypes = [format.contentType]
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+
+        guard panel.runModal() == .OK, let outputURL = panel.url else { return }
+
+        exportTask?.cancel()
+        isExporting = true
+        exportTask = Task { @MainActor in
+            do {
+                let result = try await RenderService.shared.export(
+                    source: source,
+                    to: outputURL,
+                    format: format
+                )
+                isExporting = false
+                exportNotice = PreviewNotice(
+                    title: "Export complete",
+                    message: "\(result.format.displayName) saved to \(result.outputURL.path)\n\nRendered with \(result.rendererUsed) in \(String(format: "%.1f", result.durationSeconds))s."
+                )
+            } catch {
+                isExporting = false
+                exportNotice = PreviewNotice(
+                    title: "Export failed",
+                    message: error.localizedDescription
+                )
             }
         }
     }

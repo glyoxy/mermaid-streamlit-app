@@ -2,10 +2,15 @@
 // MermaidPad
 //
 // Three-column NavigationSplitView:
-//   Sidebar  │  Editor  │  Preview
+//   Sidebar  │  Editor  │  Preview + Inspector
 //
 // The binding to MermaidDocument flows top-down.  No extra @State layer is
 // introduced here — document is the single source of truth for source text.
+//
+// Column width ideals are sized for a 1280-pt window (MacBook Air 13"):
+//   sidebar 180 + editor 380 + detail 600 = 1160 pt — leaves 120 pt headroom.
+// The window toolbar always shows a Render button so it remains reachable
+// even if the editor column has been dragged too narrow to show EditorToolbar.
 
 import SwiftUI
 
@@ -23,7 +28,7 @@ struct MainSplitView: View {
 
             // ── Sidebar ────────────────────────────────────────────────────
             SidebarView(document: $document)
-                .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 280)
+                .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 260)
 
         } content: {
 
@@ -33,22 +38,49 @@ struct MainSplitView: View {
                 onRenderRequested: { renderRequestID = UUID() },
                 onNewFromTemplate: { showingTemplateGallery = true }
             )
-                .navigationSplitViewColumnWidth(min: 300, ideal: 480)
+            .navigationSplitViewColumnWidth(min: 280, ideal: 380)
 
         } detail: {
 
             // ── Preview + Inspector ────────────────────────────────────────
             HSplitView {
                 PreviewView(document: $document, renderRequestID: renderRequestID)
-                    .frame(minWidth: 260, idealWidth: 420)
+                    .frame(minWidth: 240, idealWidth: 360)
 
                 MetadataInspectorView(document: $document)
-                    .frame(minWidth: 260, idealWidth: 300, maxWidth: 360)
+                    .frame(minWidth: 220, idealWidth: 260, maxWidth: 300)
             }
-            .navigationSplitViewColumnWidth(min: 560, ideal: 760)
+            .navigationSplitViewColumnWidth(min: 480, ideal: 620)
 
         }
-        .navigationTitle("")   // title managed per-column
+        .navigationTitle("")
+        // ── Window toolbar ──────────────────────────────────────────────────
+        // Render is surfaced here as a reliable fallback: if the user has
+        // dragged the editor column too narrow for EditorToolbar to be visible,
+        // this button is always accessible in the window chrome.
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    renderRequestID = UUID()
+                } label: {
+                    Label("Render", systemImage: "play.fill")
+                }
+                .help("Render diagram (⌘R)")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showingTemplateGallery = true
+                } label: {
+                    Label("Templates", systemImage: "doc.text.magnifyingglass")
+                }
+                .help("Open template gallery")
+            }
+            ToolbarItem(placement: .status) {
+                Text(document.diagramType.displayName)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .resetEditorLayout)) { _ in
             columnVisibility = .all
         }

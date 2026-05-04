@@ -1,10 +1,13 @@
 // AppCommands.swift
 // MermaidPad
 //
-// Menu bar extensions.  Only the skeleton is provided in Slice 1; rendering
-// and export commands will be wired up in later slices.
+// Menu bar extensions.
 
 import SwiftUI
+
+extension Notification.Name {
+    static let resetEditorLayout = Notification.Name("com.mermaidpad.resetEditorLayout")
+}
 
 struct AppCommands: Commands {
     var body: some Commands {
@@ -12,7 +15,7 @@ struct AppCommands: Commands {
         CommandGroup(after: .toolbar) {
             Divider()
             Button("Reset Editor Layout") {
-                // Slice 2: post notification to reset NavigationSplitView visibility
+                NotificationCenter.default.post(name: .resetEditorLayout, object: nil)
             }
             .keyboardShortcut("0", modifiers: [.command, .option])
         }

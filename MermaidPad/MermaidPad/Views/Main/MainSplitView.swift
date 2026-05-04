@@ -49,6 +49,9 @@ struct MainSplitView: View {
 
         }
         .navigationTitle("")   // title managed per-column
+        .onReceive(NotificationCenter.default.publisher(for: .resetEditorLayout)) { _ in
+            columnVisibility = .all
+        }
         .sheet(isPresented: $showingTemplateGallery) {
             TemplateGalleryView(templates: templates) { template in
                 document.source = template.mermaidSource

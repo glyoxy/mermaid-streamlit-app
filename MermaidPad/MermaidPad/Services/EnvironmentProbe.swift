@@ -98,7 +98,6 @@ actor EnvironmentProbe {
 
         // ── Node.js ───────────────────────────────────────────────────────────
         let nodePath = await which("node")
-        let nodeVersion = nodePath.flatMap { _ in nil as String? }  // probed below
         var nodeVer: String?
         if let path = nodePath {
             nodeVer = await queryVersion(executable: path, flag: "--version")
@@ -116,7 +115,6 @@ actor EnvironmentProbe {
                 remediation: "Install Node.js from https://nodejs.org — required for Mermaid rendering."
             ))
         }
-        _ = nodeVersion  // suppress unused warning; actual version captured in nodeVer
 
         // ── npx ───────────────────────────────────────────────────────────────
         let npxPath = await which("npx")

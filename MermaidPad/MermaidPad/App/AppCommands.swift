@@ -23,10 +23,9 @@ struct AppCommands: Commands {
         // ── Diagram menu (placeholder) ───────────────────────────────────────
         CommandMenu("Diagram") {
             Button("Render") {
-                // Slice 2: trigger render intent
+                // Wired via MainSplitView window toolbar; ⌘R lives on that button.
             }
-            .keyboardShortcut("r", modifiers: .command)
-            .disabled(true) // enabled in Slice 2
+            .disabled(true)
 
             Divider()
 

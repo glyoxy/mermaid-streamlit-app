@@ -8,6 +8,15 @@ import Foundation
 
 enum LintingService {
 
+    // MARK: - Compiled regexes (static to avoid recompiling on every keystroke)
+
+    private static let orphanArrowRegex = try! NSRegularExpression(
+        pattern: #"(-{1,3}>>?|==>|--\||-\.)"#
+    )
+    private static let duplicateNodeRegex = try! NSRegularExpression(
+        pattern: #"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*[\[\(\{]"#
+    )
+
     private static let supportedStarts = [
         "graph",
         "flowchart",
@@ -108,16 +117,13 @@ enum LintingService {
 
     private static func checkOrphanArrows(lines: [String]) -> [LintIssue] {
         var issues: [LintIssue] = []
-        guard let arrowRegex = try? NSRegularExpression(pattern: #"(-{1,3}>>?|==>|--\||-\.)"#) else {
-            return issues
-        }
 
         for (index, rawLine) in lines.enumerated() {
             let line = stripComment(rawLine).trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { continue }
 
             let range = NSRange(line.startIndex..., in: line)
-            guard let match = arrowRegex.firstMatch(in: line, range: range),
+            guard let match = orphanArrowRegex.firstMatch(in: line, range: range),
                   let matchRange = Range(match.range, in: line)
             else { continue }
 
@@ -138,10 +144,6 @@ enum LintingService {
     }
 
     private static func checkDuplicateNodeIDs(lines: [String]) -> [LintIssue] {
-        guard let regex = try? NSRegularExpression(pattern: #"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*[\[\(\{]"#) else {
-            return []
-        }
-
         var firstSeen: [String: Int] = [:]
         var reported = Set<String>()
         var issues: [LintIssue] = []
@@ -149,7 +151,7 @@ enum LintingService {
         for (index, rawLine) in lines.enumerated() {
             let line = stripComment(rawLine)
             let range = NSRange(line.startIndex..., in: line)
-            guard let match = regex.firstMatch(in: line, range: range),
+            guard let match = duplicateNodeRegex.firstMatch(in: line, range: range),
                   let idRange = Range(match.range(at: 1), in: line)
             else { continue }
 

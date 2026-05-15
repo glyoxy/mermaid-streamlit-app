@@ -54,8 +54,10 @@ struct ValidationBanner: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(background(for: issue.severity))
-            .onChange(of: result) { _, _ in
-                // Re-show whenever issues change (new source, new errors, issues resolved).
+            .onChange(of: result.highestSeverity) { _, _ in
+                // Re-show only when the severity level changes (e.g. warning → error,
+                // or issues appear/disappear), not on every source keystroke that
+                // produces the same severity of issues.
                 dismissed = false
             }
         }

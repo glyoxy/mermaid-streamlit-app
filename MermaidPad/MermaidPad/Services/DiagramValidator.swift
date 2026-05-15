@@ -12,6 +12,26 @@ import Foundation
 
 enum DiagramValidator {
 
+    // MARK: - Compiled regexes (static to avoid recompiling on every keystroke)
+
+    /// Bare `->` not preceded by `-` and not followed by `>`.
+    private static let malformedArrowRegex = try! NSRegularExpression(
+        pattern: "(?<!-)\\->(?!>)"
+    )
+
+    /// Word characters immediately followed by `[`, `(`, or `{` — node heuristic.
+    private static let nodePatternRegex = try! NSRegularExpression(
+        pattern: "\\b\\w+\\s*[\\[({]"
+    )
+
+    /// Label-capture patterns for `[]`, `()`, `{}`, `||`.
+    private static let labelRegexes: [NSRegularExpression] = [
+        "\\[([^\\]]+)\\]",
+        "\\(([^)]+)\\)",
+        "\\{([^}]+)\\}",
+        "\\|([^|]+)\\|",
+    ].map { try! NSRegularExpression(pattern: $0) }
+
     // MARK: - Public API
 
     /// Validate `source` and return a `ValidationResult` with zero or more issues.
@@ -113,23 +133,21 @@ enum DiagramValidator {
         // Sequence diagrams legitimately use single-dash arrows (A->B, A->>B, A-)B).
         guard diagramType != .sequence else { return [] }
 
-        // Match `->` that is NOT preceded by another `-` and NOT followed by `>`.
-        guard let regex = try? NSRegularExpression(pattern: "(?<!-)\\->(?!>)") else { return [] }
-
+        var issues: [ValidationIssue] = []
         for (idx, line) in lines.enumerated() {
             let content = stripComment(line)
             let range   = NSRange(content.startIndex..., in: content)
-            if regex.firstMatch(in: content, range: range) != nil {
-                return [ValidationIssue(
+            if malformedArrowRegex.firstMatch(in: content, range: range) != nil {
+                issues.append(ValidationIssue(
                     severity: .warning,
                     rule:     .malformedArrow,
                     message:  "Possible malformed arrow \"->\" on line \(idx + 1). " +
                               "Use \"-->\" for flowcharts or \"->>\" for sequence diagrams.",
                     line: idx + 1
-                )]
+                ))
             }
         }
-        return []
+        return issues
     }
 
     // MARK: - Rule: node count > 120
@@ -141,13 +159,11 @@ enum DiagramValidator {
     // Mirrors: Python validation.py, estimate_node_count()
 
     static func checkNodeCount(lines: [String]) -> [ValidationIssue] {
-        guard let regex = try? NSRegularExpression(pattern: "\\b\\w+\\s*[\\[({]") else { return [] }
-
         var count = 0
         for line in lines {
             let content = stripComment(line)
             let range   = NSRange(content.startIndex..., in: content)
-            count += regex.numberOfMatches(in: content, range: range)
+            count += nodePatternRegex.numberOfMatches(in: content, range: range)
         }
 
         guard count > 120 else { return [] }
@@ -166,11 +182,8 @@ enum DiagramValidator {
     // Mirrors: Python validation.py, check_label_length()
 
     static func checkLabelLength(lines: [String]) -> [ValidationIssue] {
-        let patterns = ["\\[([^\\]]+)\\]", "\\(([^)]+)\\)", "\\{([^}]+)\\}", "\\|([^|]+)\\|"]
-
         for (idx, line) in lines.enumerated() {
-            for pattern in patterns {
-                guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+            for regex in labelRegexes {
                 let range   = NSRange(line.startIndex..., in: line)
                 let matches = regex.matches(in: line, range: range)
                 for match in matches where match.numberOfRanges > 1 {

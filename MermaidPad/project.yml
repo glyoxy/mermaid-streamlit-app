@@ -27,6 +27,22 @@ targets:
       - path: MermaidPad/Resources/Assets.xcassets
     info:
       path: MermaidPad/Resources/Info.plist
+      properties:
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: diagrams.net Diagram
+            CFBundleTypeRole: Editor
+            LSItemContentTypes:
+              - com.mermaidpad.drawio-diagram
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.mermaidpad.drawio-diagram
+            UTTypeDescription: diagrams.net Diagram
+            UTTypeConformsTo:
+              - public.xml
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - drawio
+              public.mime-type:
+                - application/vnd.jgraph.mxfile
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mermaidpad.MermaidPad

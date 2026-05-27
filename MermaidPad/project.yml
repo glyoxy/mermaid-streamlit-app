@@ -29,11 +29,34 @@ targets:
       path: MermaidPad/Resources/Info.plist
       properties:
         CFBundleDocumentTypes:
+          - CFBundleTypeName: Mermaid Diagram
+            CFBundleTypeRole: Editor
+            LSItemContentTypes:
+              - com.mermaidpad.mermaid-source
+          - CFBundleTypeName: Mermaid Workspace
+            CFBundleTypeRole: Editor
+            LSItemContentTypes:
+              - com.mermaidpad.workspace
           - CFBundleTypeName: diagrams.net Diagram
             CFBundleTypeRole: Editor
             LSItemContentTypes:
               - com.mermaidpad.drawio-diagram
         UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.mermaidpad.mermaid-source
+            UTTypeDescription: Mermaid Diagram
+            UTTypeConformsTo:
+              - public.plain-text
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - mermaid
+                - mmd
+          - UTTypeIdentifier: com.mermaidpad.workspace
+            UTTypeDescription: Mermaid Workspace
+            UTTypeConformsTo:
+              - public.json
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - mermaidws
           - UTTypeIdentifier: com.mermaidpad.drawio-diagram
             UTTypeDescription: diagrams.net Diagram
             UTTypeConformsTo:
@@ -43,6 +66,15 @@ targets:
                 - drawio
               public.mime-type:
                 - application/vnd.jgraph.mxfile
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: net.daringfireball.markdown
+            UTTypeDescription: Markdown Text
+            UTTypeConformsTo:
+              - public.plain-text
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - md
+                - markdown
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mermaidpad.MermaidPad
